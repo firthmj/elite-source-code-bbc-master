@@ -453,9 +453,11 @@
 
  SKIP 1                 \ Temporary storage, used in a number of places
 
-.XX20
+.CNT2
 
- SKIP 1                 \ Temporary storage, used in a number of places
+ SKIP 1                 \ Temporary storage, used in the planet-drawing routine
+                        \ to store the segment number where the arc of a partial
+                        \ circle should start
 
 .BETA
 
@@ -877,47 +879,17 @@
 
 .XX2
 
- SKIP 7                 \ Temporary storage, used to store the visibility of the
+ SKIP 10                \ Temporary storage, used to store the visibility of the
                         \ ship's faces during the ship-drawing routine at LL9
                         \
-                        \ The last seven bytes of the XX2 block are shared with
-                        \ K2, STP, FLAG and CNT2 so we can free up &92-&9F for
-                        \ Econet (these are not used while drawing ships)
+                        \ The last four bytes of the XX2 block (faces 10 to 13)
+                        \ are shared with K2, so we can free up &92-&9F for
+                        \ Econet. K3+7 to K3+9 must not be shared as they are
+                        \ used by the flicker-free planet drawing routines
 
 .K2
 
  SKIP 4                 \ Temporary storage, used in a number of places
-
-.STP
-
- SKIP 1                 \ The step size for drawing circles
-                        \
-                        \ Circles in Elite are split up into 64 points, and the
-                        \ step size determines how many points to skip with each
-                        \ straight-line segment, so the smaller the step size,
-                        \ the smoother the circle. The values used are:
-                        \
-                        \   * 2 for big planets and the circles on the charts
-                        \   * 4 for medium planets and the launch tunnel
-                        \   * 8 for small planets and the hyperspace tunnel
-                        \
-                        \ As the step size increases we move from smoother
-                        \ circles at the top to more polygonal at the bottom.
-                        \ See the CIRCLE2 routine for more details
-
-.FLAG
-
- SKIP 1                 \ A flag that's used to define whether this is the first
-                        \ call to the ball line routine in BLINE, so it knows
-                        \ whether to wait for the second call before storing
-                        \ segment data in the ball line heap
-
-.CNT2
-
- SKIP 1                 \ Temporary storage, used in the planet-drawing routine
-                        \ to store the segment number where the arc of a partial
-                        \ circle should start
-
 
 .K4
 
@@ -2297,6 +2269,34 @@ ENDIF
  SKIP 1                 \ Temporary storage, used in BPRNT to store the number
                         \ of characters to print, and as the edge counter in the
                         \ main ship-drawing routine
+
+.STP
+
+ SKIP 1                 \ The step size for drawing circles
+                        \
+                        \ Circles in Elite are split up into 64 points, and the
+                        \ step size determines how many points to skip with each
+                        \ straight-line segment, so the smaller the step size,
+                        \ the smoother the circle. The values used are:
+                        \
+                        \   * 2 for big planets and the circles on the charts
+                        \   * 4 for medium planets and the launch tunnel
+                        \   * 8 for small planets and the hyperspace tunnel
+                        \
+                        \ As the step size increases we move from smoother
+                        \ circles at the top to more polygonal at the bottom.
+                        \ See the CIRCLE2 routine for more details
+
+.FLAG
+
+ SKIP 1                 \ A flag that's used to define whether this is the first
+                        \ call to the ball line routine in BLINE, so it knows
+                        \ whether to wait for the second call before storing
+                        \ segment data in the ball line heap
+
+.XX20
+
+ SKIP 1                 \ Temporary storage, used in a number of places
 
  PRINT "WP workspace from ", ~WP, "to ", ~P%-1, "inclusive"
 
