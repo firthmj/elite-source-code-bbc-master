@@ -449,10 +449,13 @@
  SKIP 2                 \ Temporary storage, typically used for storing a 16-bit
                         \ y-coordinate
 
-.SUNX
+.XX4
 
- SKIP 2                 \ The 16-bit x-coordinate of the vertical centre axis
-                        \ of the sun (which might be off-screen)
+ SKIP 1                 \ Temporary storage, used in a number of places
+
+.XX20
+
+ SKIP 1                 \ Temporary storage, used in a number of places
 
 .BETA
 
@@ -741,21 +744,20 @@
 
  SKIP 1                 \ Temporary storage, used in a number of places
 
-.XSAV
+.CNT
 
- SKIP 1                 \ Temporary storage for saving the value of the X
-                        \ register, used in a number of places
+ SKIP 1                 \ Temporary storage, typically used for storing the
+                        \ number of iterations required when looping
 
-.YSAV
+.RAT
 
- SKIP 1                 \ Temporary storage for saving the value of the Y
-                        \ register, used in a number of places
+ SKIP 1                 \ Used to store different signs depending on the current
+                        \ space view, for use in calculating stardust movement
 
-.XX17
+.RAT2
 
- SKIP 1                 \ Temporary storage, used in BPRNT to store the number
-                        \ of characters to print, and as the edge counter in the
-                        \ main ship-drawing routine
+ SKIP 1                 \ Temporary storage, used to store the pitch and roll
+                        \ signs when moving objects and stardust
 
 .QQ11
 
@@ -853,23 +855,38 @@
  SKIP 1                 \ Temporary storage, used to store colour information
                         \ when drawing pixels in the dashboard
 
-.FLAG
+                        \ --- Mod: Code added for Econet: --------------------->
 
- SKIP 1                 \ A flag that's used to define whether this is the first
-                        \ call to the ball line routine in BLINE, so it knows
-                        \ whether to wait for the second call before storing
-                        \ segment data in the ball line heap
+.econet
 
-.CNT
+ SKIP 14                \ &90-9F is reserved for Econet (we still use &90-&91,
+                        \ but these should be unused)
 
- SKIP 1                 \ Temporary storage, typically used for storing the
-                        \ number of iterations required when looping
+                        \ --- End of added code ------------------------------->
 
-.CNT2
 
- SKIP 1                 \ Temporary storage, used in the planet-drawing routine
-                        \ to store the segment number where the arc of a partial
-                        \ circle should start
+ ORG &00D1              \ Set the assembly address to &00D1
+
+.T
+
+ SKIP 1                 \ Temporary storage, used in a number of places
+
+.K3
+
+ SKIP 0                 \ Temporary storage, used in a number of places
+
+.XX2
+
+ SKIP 7                 \ Temporary storage, used to store the visibility of the
+                        \ ship's faces during the ship-drawing routine at LL9
+                        \
+                        \ The last seven bytes of the XX2 block are shared with
+                        \ K2, STP, FLAG and CNT2 so we can free up &92-&9F for
+                        \ Econet (these are not used while drawing ships)
+
+.K2
+
+ SKIP 4                 \ Temporary storage, used in a number of places
 
 .STP
 
@@ -888,46 +905,19 @@
                         \ circles at the top to more polygonal at the bottom.
                         \ See the CIRCLE2 routine for more details
 
-.XX4
+.FLAG
 
- SKIP 1                 \ Temporary storage, used in a number of places
+ SKIP 1                 \ A flag that's used to define whether this is the first
+                        \ call to the ball line routine in BLINE, so it knows
+                        \ whether to wait for the second call before storing
+                        \ segment data in the ball line heap
 
-.XX20
+.CNT2
 
- SKIP 1                 \ Temporary storage, used in a number of places
+ SKIP 1                 \ Temporary storage, used in the planet-drawing routine
+                        \ to store the segment number where the arc of a partial
+                        \ circle should start
 
-.XX14
-
- SKIP 1                 \ This byte appears to be unused
-
-.RAT
-
- SKIP 1                 \ Used to store different signs depending on the current
-                        \ space view, for use in calculating stardust movement
-
-.RAT2
-
- SKIP 1                 \ Temporary storage, used to store the pitch and roll
-                        \ signs when moving objects and stardust
-
-.K2
-
- SKIP 4                 \ Temporary storage, used in a number of places
-
- ORG &00D1              \ Set the assembly address to &00D1
-
-.T
-
- SKIP 1                 \ Temporary storage, used in a number of places
-
-.K3
-
- SKIP 0                 \ Temporary storage, used in a number of places
-
-.XX2
-
- SKIP 14                \ Temporary storage, used to store the visibility of the
-                        \ ship's faces during the ship-drawing routine at LL9
 
 .K4
 
@@ -1320,6 +1310,8 @@
 
                         \ --- End of moved code ------------------------------->
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
 .delta14b
@@ -1334,6 +1326,8 @@
                         \ routine for details
 
                         \ --- End of replacement ------------------------------>
+
+ENDIF
 
 .FRIN
 
@@ -2282,6 +2276,27 @@ ENDIF
  SKIP 1                 \ Contains the high byte of the latest value from ADC
                         \ channel 3 (the Bitstik rotation value), which gets
                         \ updated regularly by the IRQ1 interrupt handler
+
+.SUNX
+
+ SKIP 2                 \ The 16-bit x-coordinate of the vertical centre axis
+                        \ of the sun (which might be off-screen)
+
+.XSAV
+
+ SKIP 1                 \ Temporary storage for saving the value of the X
+                        \ register, used in a number of places
+
+.YSAV
+
+ SKIP 1                 \ Temporary storage for saving the value of the Y
+                        \ register, used in a number of places
+
+.XX17
+
+ SKIP 1                 \ Temporary storage, used in BPRNT to store the number
+                        \ of characters to print, and as the edge counter in the
+                        \ main ship-drawing routine
 
  PRINT "WP workspace from ", ~WP, "to ", ~P%-1, "inclusive"
 
@@ -39966,10 +39981,20 @@ ENDIF
 
                         \ --- And replaced by: -------------------------------->
 
+IF _DELTA14B
+
  LDX #(delta14b-COMC)   \ We start by zeroing all the configuration variables
                         \ between COMC and delta14b, to set them to their
                         \ default values, so set a counter in X for
                         \ delta14b - COMC bytes
+
+ELSE
+
+ LDX #(DISK-COMC)       \ We start by zeroing all the configuration variables
+                        \ between COMC and DISK, to set them to their default
+                        \ values, so set a counter in X for DISK - COMC bytes
+
+ENDIF
 
                         \ --- End of replacement ------------------------------>
 
@@ -40457,6 +40482,8 @@ ENDIF
 
 IF _SNG47
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
  LDA #&51               \ Set 6522 User VIA output register ORB (SHEILA &60) to
@@ -40465,6 +40492,8 @@ IF _SNG47
                         \ corresponds to the fire button
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
  LDA VIA+&40            \ Read 6522 System VIA input register IRB (SHEILA &40)
 
@@ -43021,6 +43050,8 @@ IF _SNG47
 
  STA JSTY               \ Store the resulting joystick Y value in JSTY
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
  LDA #&51               \ Set 6522 User VIA output register ORB (SHEILA &60) to
@@ -43029,6 +43060,8 @@ IF _SNG47
                         \ corresponds to the fire button
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
  LDA VIA+&40            \ Read 6522 System VIA input register IRB (SHEILA &40)
 
@@ -43268,6 +43301,8 @@ ENDIF
 
 .DOVOL4
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
  CPX #'L'               \ If "L" is not being pressed, skip to delt1
@@ -43286,6 +43321,8 @@ ENDIF
 
                         \ --- End of added code ------------------------------->
 
+ENDIF
+
  CPX #'B'               \ If "B" is not being pressed, skip to DOVOL2
  BNE DOVOL2
 
@@ -43300,11 +43337,15 @@ ENDIF
                         \ is enabled, the joystick is configured with reversed
                         \ channels
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
 .delt2
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
  BPL P%+5               \ If we just toggled the Bitstik off (i.e. to 0, which
                         \ is positive), then skip the first of these two
@@ -43315,6 +43356,8 @@ ENDIF
                         \ system beeps (this being the first)
 
  JSR BELL               \ Make another system beep
+
+IF _DELTA14B
 
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
@@ -43327,6 +43370,8 @@ ENDIF
                         \ routine would
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
 .DOVOL2
 
@@ -50359,6 +50404,8 @@ ENDMACRO
                         \ X to 0 (so we can use X as an index for working our
                         \ way through the flight keys in Rd2 below)
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
 IF _SNG47
@@ -50389,6 +50436,8 @@ IF _SNG47
 ENDIF
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
  LDA #16                \ Start the scan with internal key number 16 ("Q")
 
@@ -51488,6 +51537,8 @@ ENDIF
 \
 \ ******************************************************************************
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
 .b_table
@@ -51511,6 +51562,8 @@ ENDIF
 \EQUB &34               \ Right column   Third row    KL+16   Escape pod
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
 \ ******************************************************************************
 \
@@ -51542,6 +51595,8 @@ ENDIF
 \                       to scan on the Delta 14B
 \
 \ ******************************************************************************
+
+IF _DELTA14B
 
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
@@ -51703,6 +51758,8 @@ ENDIF
  RTS                    \ Return from the subroutine
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
 \ ******************************************************************************
 \

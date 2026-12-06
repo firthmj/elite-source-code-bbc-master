@@ -356,6 +356,8 @@ ENDIF
  LDX #2                 \ the "character entering buffer" event
  JSR OSB
 
+IF _DELTA14B
+
                         \ --- Mod: Code added for Delta 14B: ------------------>
 
  LDA #%11110000         \ Set the Data Direction Register (DDR) of port B of the
@@ -366,6 +368,8 @@ ENDIF
                         \ from the button rows)
 
                         \ --- End of added code ------------------------------->
+
+ENDIF
 
  LDA #LO(B%)            \ Set ZP(1 0) to point to the VDU code table at B%
  STA ZP
