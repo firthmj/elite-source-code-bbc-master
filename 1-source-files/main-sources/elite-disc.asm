@@ -60,6 +60,7 @@
  PUTFILE "1-source-files/other-files/E.MISS1.bin", "E.MISS1", &000000, &000000
  PUTFILE "1-source-files/other-files/E.MISS2.bin", "E.MISS2", &000000, &000000
  PUTFILE "1-source-files/other-files/E.FIGHT.bin", "E.FIGHT", &000000, &000000
+ PUTFILE "1-source-files/other-files/E.Mike26.bin", "E.Mike26", &000000, &000000
 
                         \ --- End of replacement ------------------------------>
 
