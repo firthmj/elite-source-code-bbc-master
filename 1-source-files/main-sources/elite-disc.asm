@@ -52,9 +52,9 @@
 
                         \ --- And replaced by: -------------------------------->
 
- PUTFILE "3-assembled-output/M128Elt.bin", "M128Elt", &FF1100, &FF1143
- PUTFILE "3-assembled-output/BDATA.bin", "BDATA", &000000, &000000
- PUTFILE "3-assembled-output/BCODE.bin", "BCODE", &FF1100, &FF2915
+ PUTFILE "3-assembled-output/M128Elt.bin", "BPElt", &FF1100, &FF1143
+ PUTFILE "3-assembled-output/BDATA.bin", "BPData", &000000, &000000
+ PUTFILE "3-assembled-output/BCODE.bin", "BPCode", &FF1200, &FF0000 + _BCODE_EXEC
 
  PUTFILE "1-source-files/other-files/E.MAX.bin", "E.MAX", &000000, &000000
  PUTFILE "1-source-files/other-files/E.MISS1.bin", "E.MISS1", &000000, &000000

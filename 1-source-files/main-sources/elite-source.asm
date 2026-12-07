@@ -57,9 +57,9 @@
 
                         \ --- And replaced by: -------------------------------->
 
- CODE% = &1100          \ The address where the code will be run
+ CODE% = &1200          \ The address where the code will be run
 
- LOAD% = &1100          \ The address where the code will be loaded
+ LOAD% = &1200          \ The address where the code will be loaded
 
                         \ --- End of replacement ------------------------------>
 
@@ -11683,7 +11683,11 @@ NEXT
 
  CLD                    \ Clear the D flag to make sure we are in binary mode
 
+IF NOT(_REMOVE_CHECKSUMS)
+
  JSR DEEOR              \ Call DEEOR to unscramble the main code
+
+ENDIF
 
  JSR COLD               \ Call COLD to set up the break handler
 
@@ -11691,6 +11695,8 @@ NEXT
                         \ source
 
  JMP BEGIN              \ Jump to BEGIN to start the game
+
+IF NOT(_REMOVE_CHECKSUMS)
 
 \ ******************************************************************************
 \
@@ -11813,6 +11819,8 @@ ENDIF
  BNE DEEORL             \ we have decrypted the whole block
 
  RTS                    \ Return from the subroutine
+
+ENDIF
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -52060,6 +52068,11 @@ ENDIF
 \ Save BCODE.unprot.bin
 \
 \ ******************************************************************************
+
+ swrBank = &7FFF         \ The sideways RAM bank number set by the loader (see
+                        \ FINDSWR), which must not be overwritten by BCODE
+
+ ASSERT P% <= swrBank
 
  PRINT "S.BCODE ", ~CODE%, " ", ~P%, " ", ~LOAD%, " ", ~LOAD%
  SAVE "3-assembled-output/BCODE.unprot.bin", CODE%, P%, LOAD%

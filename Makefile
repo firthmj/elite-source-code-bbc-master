@@ -77,7 +77,7 @@ endif
 variant-number=1
 folder=sng47
 suffix=-bbc-micro-b-plus-sng47
-boot=-boot M128Elt
+boot=-boot BPElt
 
 .PHONY:all
 all:
@@ -91,6 +91,7 @@ all:
 	$(BEEBASM) -i 1-source-files/main-sources/elite-source.asm -v >> 3-assembled-output/compile.txt
 	$(BEEBASM) -i 1-source-files/main-sources/elite-data.asm -v >> 3-assembled-output/compile.txt
 	$(BEEBASM) -i 1-source-files/main-sources/elite-readme.asm -v >> 3-assembled-output/compile.txt
+	echo "_BCODE_EXEC=&`grep '^ENTRY = ' 3-assembled-output/compile.txt | tail -1 | sed 's/.*&//' | tr -d ' '`" >> 1-source-files/main-sources/elite-build-options.asm
 	$(PYTHON) 2-build-files/elite-checksum.py $(unencrypt) -rel$(variant-number)
 	$(BEEBASM) -i 1-source-files/main-sources/elite-disc.asm $(boot) -do 5-compiled-game-discs/elite-master$(suffix).ssd -title "E L I T E"
 ifneq ($(verify), no)

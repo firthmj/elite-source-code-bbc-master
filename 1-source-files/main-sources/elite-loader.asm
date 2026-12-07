@@ -80,6 +80,10 @@
 
  OSCLI = &FFF7          \ The address for the OSCLI routine
 
+ swrBank = &7FFF         \ The main game code reads the sideways RAM bank number
+                        \ from here (this is the last byte of the gap between
+                        \ the end of BCODE and the ship blueprints at &8000)
+
 \ ******************************************************************************
 \
 \       Name: ZP
@@ -125,6 +129,10 @@ ENDIF
 .T
 
  SKIP 1                 \ Temporary storage, used in a number of places
+
+.SWRB
+
+ SKIP 1                 \ The sideways RAM bank found by FINDSWR (&FF = none)
 
  ORG &00F4              \ Set the assembly address to &00F4
 
@@ -293,6 +301,9 @@ ENDIF
 \ ******************************************************************************
 
 .ENTRY
+
+ JSR FINDSWR            \ Look for a sideways RAM bank to use for code in
+                        \ &B000-&BFFF, and report the result
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -617,6 +628,10 @@ ENDIF
  BNE MPL2               \ Loop back to copy the next page until we have done all
                         \ &33 of them
 
+ LDA SWRB               \ Pass the sideways RAM bank number to the main game
+ STA swrBank            \ code (this has to be done after the BDATA copy, as
+                        \ that overwrites swrBank with zero)
+
  CLI                    \ Enable interrupts
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
@@ -672,7 +687,7 @@ ENDIF
 
  .MESS4
 
- EQUS "R.BCODE"         \ This is short for "*RUN BCODE"
+ EQUS "R.BPCode"        \ This is short for "*RUN BPCode"
  EQUB 13
 
                         \ --- End of added code ------------------------------->
@@ -1401,6 +1416,201 @@ ENDIF
 
 \ ******************************************************************************
 \
+\       Name: FINDSWR
+\       Type: Subroutine
+\   Category: Loader
+\    Summary: Find a sideways RAM bank whose top 4K we can use at &B000-&BFFF
+\
+\ ------------------------------------------------------------------------------
+\
+\ We look for a bank where &BFFF is writable (we invert the byte, check it and
+\ invert it back, so the bank is left unchanged). We scan banks 15 to 0 twice:
+\
+\   * First looking for a RAM bank that holds a copy of the NFS (a ROM header
+\     with a title starting "NE" or "NF"), as only the lower 8K is in use
+\
+\   * Then looking for a RAM bank with no valid ROM header (so we don't overwrite
+\     a utility ROM that has been loaded into sideways RAM)
+\
+\ The bank number is stored in SWRB (&FF if no bank is found), and the result is
+\ printed on screen. The original ROM selection is restored on exit.
+\
+\ Other variables used:
+\
+\   Q                   The pass number (1 = look for NFS, 0 = look for no header)
+\
+\   YY                  Set to 1 if the bank has a valid ROM header
+\
+\   P                   Set to 1 if the bank's header title looks like the NFS
+\
+\   T                   The original ROM selection
+\
+\ ******************************************************************************
+
+.FINDSWR
+
+ PHP                    \ Store the flags and disable interrupts while we are
+ SEI                    \ switching ROM banks
+
+ LDA &00F4              \ Store the current ROM selection in T so we can restore
+ STA T                  \ it later
+
+ LDA #1                 \ Start with pass 1 (looking for the NFS in RAM)
+ STA Q
+
+.fsPass
+
+ LDX #15                \ Start the scan at bank 15
+
+.fsLoop
+
+ STX &00F4              \ Select bank X (this also pages private RAM out, but we
+ STX VIA+&30            \ haven't paged it in yet)
+
+ LDA &BFFF              \ Invert &BFFF and check whether the new value sticks
+ EOR #&FF
+ STA &BFFF
+ CMP &BFFF
+ PHP                    \ Remember the result of the comparison
+
+ EOR #&FF               \ Invert the byte back again to restore the original
+ STA &BFFF              \ value
+
+ PLP                    \ Retrieve the comparison, which is equal if this bank
+ BNE fsNext             \ is RAM, so move on to the next bank if it isn't
+
+ LDA #0                 \ Set YY = 0 and P = 0 to indicate no header and not the
+ STA YY                 \ NFS
+ STA P
+
+ LDY &8007              \ Set Y to the offset of the copyright string, and check
+ LDA &8001,Y            \ for "(C)" at that offset, skipping the rest of the
+ CMP #'('               \ header checks if it isn't there
+ BNE fsHdr
+ LDA &8002,Y
+ CMP #'C'
+ BNE fsHdr
+
+ INC YY                 \ This is a valid ROM header
+
+ LDA &8009              \ Check whether the title starts with "NE" or "NF"
+ CMP #'N'
+ BNE fsHdr
+ LDA &800A
+ CMP #'E'
+ BEQ fsNFS
+ CMP #'F'
+ BNE fsHdr
+
+.fsNFS
+
+ INC P                  \ This looks like the NFS
+
+.fsHdr
+
+ LDA Q                  \ If this is pass 0, jump to fsFree
+ BEQ fsFree
+
+ LDA P                  \ Pass 1: if this is the NFS then we have found our
+ BNE fsFound            \ bank, otherwise move on to the next bank
+ BEQ fsNext
+
+.fsFree
+
+ LDA YY                 \ Pass 0: if there is no valid header then we have found
+ BEQ fsFound            \ our bank
+
+.fsNext
+
+ DEX                    \ Decrement the bank number and loop back until we have
+ BPL fsLoop             \ checked bank 0
+
+ DEC Q                  \ Move on to the next pass, looping back until we have
+ BPL fsPass             \ done pass 0, at which point X = &FF
+
+.fsFound
+
+ STX SWRB               \ Store the bank number in SWRB (X = &FF if not found)
+
+ LDA T                  \ Restore the original ROM selection
+ STA &00F4
+ STA VIA+&30
+
+ LDX #0                 \ Print the start of the message
+
+.fsMsg1
+
+ LDA fsText,X
+ BEQ fsMsg2
+ JSR OSWRCH
+ INX
+ BNE fsMsg1
+
+.fsMsg2
+
+ LDA SWRB               \ If no bank was found, jump to fsNone
+ CMP #&FF
+ BEQ fsNone
+
+ CMP #10                \ Convert the bank number into a hex digit
+ BCC fsDigit
+ ADC #6
+
+.fsDigit
+
+ ADC #'0'
+ JSR OSWRCH             \ Print the digit
+
+ LDX #fsText2-fsText    \ Print " (NFS copy)" or " (free)" depending on the
+ LDA Q                  \ pass in which we found the bank
+ BNE fsPrint2
+ LDX #fsText3-fsText
+
+.fsPrint2
+
+ LDA fsText,X           \ Print the message
+ BEQ fsWait
+ JSR OSWRCH
+ INX
+ BNE fsPrint2
+
+.fsNone
+
+ LDX #fsText4-fsText    \ Print "none found"
+ BNE fsPrint2
+
+.fsWait
+
+ LDA #129               \ Call OSBYTE with A = 129, X = 250 and Y = 0 to wait
+ LDX #250               \ for a key press or for 2.5 seconds, so the result can
+ LDY #0                 \ be read
+ JSR OSBYTE
+
+ PLP                    \ Restore the flags
+ RTS                    \ Return from the subroutine
+
+.fsText
+
+ EQUS "ELITE B+ SWR bank &"
+ EQUB 0
+
+.fsText2
+
+ EQUS " (NFS copy)", 10, 13
+ EQUB 0
+
+.fsText3
+
+ EQUS " (free)", 10, 13
+ EQUB 0
+
+.fsText4
+
+ EQUS "none found", 10, 13
+ EQUB 0
+
+\ ******************************************************************************
+\
 \       Name: MESS1
 \       Type: Variable
 \   Category: Loader
@@ -1410,7 +1620,7 @@ ENDIF
 
 .MESS1
 
- EQUS "L.BDATA FFFF1300"    \ This is short for "*LOAD BDATA FFFF1300"
+ EQUS "L.BPData FFFF1300"    \ This is short for "*LOAD BPData FFFF1300"
  EQUB 13
 
 \ ******************************************************************************
