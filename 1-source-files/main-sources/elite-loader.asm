@@ -1426,8 +1426,8 @@ ENDIF
 \ We look for a bank where &BFFF is writable (we invert the byte, check it and
 \ invert it back, so the bank is left unchanged). We scan banks 15 to 0 twice:
 \
-\   * First looking for a RAM bank that holds a copy of the NFS (a ROM header
-\     with a title starting "NE" or "NF"), as only the lower 8K is in use
+\   * First looking for a RAM bank that holds a copy of the NFS ("NET", 0 in the
+\     title area and NOPs at &80F7), as only the lower 8K is in use
 \
 \   * Then looking for a RAM bank with no valid ROM header (so we don't overwrite
 \     a utility ROM that has been loaded into sideways RAM)
@@ -1483,6 +1483,50 @@ ENDIF
  STA YY                 \ NFS
  STA P
 
+                        \ First we check whether this is the NFS. The NFS image
+                        \ has "NET", 0 somewhere in the first few bytes of the
+                        \ title (some images have "DFS," before it and some
+                        \ don't), and at least 8 NOPs at &80F7
+
+ LDY #0                 \ Look for "NET", 0 starting at &8008 + Y, for Y = 0 to 9
+
+.fsNet
+
+ LDA &8008,Y
+ CMP #'N'
+ BNE fsNx
+ LDA &8009,Y
+ CMP #'E'
+ BNE fsNx
+ LDA &800A,Y
+ CMP #'T'
+ BNE fsNx
+ LDA &800B,Y
+ BEQ fsNops
+
+.fsNx
+
+ INY
+ CPY #10
+ BNE fsNet
+ BEQ fsCopy             \ No "NET", 0 found, so this isn't the NFS
+
+.fsNops
+
+ LDY #7                 \ Check for 8 NOPs (&EA) at &80F7 to &80FE
+
+.fsNop
+
+ LDA &80F7,Y
+ CMP #&EA
+ BNE fsCopy
+ DEY
+ BPL fsNop
+
+ INC P                  \ This looks like the NFS
+
+.fsCopy
+
  LDY &8007              \ Set Y to the offset of the copyright string, and check
  LDA &8001,Y            \ for "(C)" at that offset, skipping the rest of the
  CMP #'('               \ header checks if it isn't there
@@ -1492,19 +1536,6 @@ ENDIF
  BNE fsHdr
 
  INC YY                 \ This is a valid ROM header
-
- LDA &8009              \ Check whether the title starts with "NE" or "NF"
- CMP #'N'
- BNE fsHdr
- LDA &800A
- CMP #'E'
- BEQ fsNFS
- CMP #'F'
- BNE fsHdr
-
-.fsNFS
-
- INC P                  \ This looks like the NFS
 
 .fsHdr
 

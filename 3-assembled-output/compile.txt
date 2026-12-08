@@ -121,7 +121,7 @@
      1194   8D 30 FE   STA &FE30
      1197   A9 14      LDA #&14
      1199   85 71      STA &71
-     119B   A9 95      LDA #&95
+     119B   A9 B2      LDA #&B2
      119D   85 70      STA &70
      119F   A9 A0      LDA #&A0
      11A1   85 73      STA &73
@@ -140,7 +140,7 @@
      11BA   A9 09      LDA #&09
      11BC   A2 00      LDX #&00
      11BE   20 7E 13   JSR &137E
-     11C1   A2 6C      LDX #&6C
+     11C1   A2 89      LDX #&89
      11C3   A0 14      LDY #&14
      11C5   20 F7 FF   JSR &FFF7
      11C8   AD 30 FE   LDA &FE30
@@ -417,111 +417,129 @@
      13A0   49 FF      EOR #&FF
      13A2   8D FF BF   STA &BFFF
      13A5   28         PLP
-     13A6   D0 3B      BNE &13E3
+     13A6   D0 58      BNE &1400
      13A8   A9 00      LDA #&00
      13AA   85 74      STA &74
      13AC   85 72      STA &72
-     13AE   AC 07 80   LDY &8007
-     13B1   B9 01 80   LDA &8001,Y
-     13B4   C9 28      CMP #&28
-     13B6   D0 1D      BNE &13D5
-     13B8   B9 02 80   LDA &8002,Y
-     13BB   C9 43      CMP #&43
-     13BD   D0 16      BNE &13D5
-     13BF   E6 74      INC &74
-     13C1   AD 09 80   LDA &8009
-     13C4   C9 4E      CMP #&4E
-     13C6   D0 0D      BNE &13D5
-     13C8   AD 0A 80   LDA &800A
-     13CB   C9 45      CMP #&45
-     13CD   F0 04      BEQ &13D3
-     13CF   C9 46      CMP #&46
-     13D1   D0 02      BNE &13D5
-.fsNFS
-     13D3   E6 72      INC &72
+     13AE   A0 00      LDY #&00
+.fsNet
+     13B0   B9 08 80   LDA &8008,Y
+     13B3   C9 4E      CMP #&4E
+     13B5   D0 13      BNE &13CA
+     13B7   B9 09 80   LDA &8009,Y
+     13BA   C9 45      CMP #&45
+     13BC   D0 0C      BNE &13CA
+     13BE   B9 0A 80   LDA &800A,Y
+     13C1   C9 54      CMP #&54
+     13C3   D0 05      BNE &13CA
+     13C5   B9 0B 80   LDA &800B,Y
+     13C8   F0 07      BEQ &13D1
+.fsNx
+     13CA   C8         INY
+     13CB   C0 0A      CPY #&0A
+     13CD   D0 E1      BNE &13B0
+     13CF   F0 0E      BEQ &13DF
+.fsNops
+     13D1   A0 07      LDY #&07
+.fsNop
+     13D3   B9 F7 80   LDA &80F7,Y
+     13D6   C9 EA      CMP #&EA
+     13D8   D0 05      BNE &13DF
+     13DA   88         DEY
+     13DB   10 F6      BPL &13D3
+     13DD   E6 72      INC &72
+.fsCopy
+     13DF   AC 07 80   LDY &8007
+     13E2   B9 01 80   LDA &8001,Y
+     13E5   C9 28      CMP #&28
+     13E7   D0 09      BNE &13F2
+     13E9   B9 02 80   LDA &8002,Y
+     13EC   C9 43      CMP #&43
+     13EE   D0 02      BNE &13F2
+     13F0   E6 74      INC &74
 .fsHdr
-     13D5   A5 73      LDA &73
-     13D7   F0 06      BEQ &13DF
-     13D9   A5 72      LDA &72
-     13DB   D0 0D      BNE &13EA
-     13DD   F0 04      BEQ &13E3
+     13F2   A5 73      LDA &73
+     13F4   F0 06      BEQ &13FC
+     13F6   A5 72      LDA &72
+     13F8   D0 0D      BNE &1407
+     13FA   F0 04      BEQ &1400
 .fsFree
-     13DF   A5 74      LDA &74
-     13E1   F0 07      BEQ &13EA
+     13FC   A5 74      LDA &74
+     13FE   F0 07      BEQ &1407
 .fsNext
-     13E3   CA         DEX
-     13E4   10 A9      BPL &138F
-     13E6   C6 73      DEC &73
-     13E8   10 A3      BPL &138D
+     1400   CA         DEX
+     1401   10 8C      BPL &138F
+     1403   C6 73      DEC &73
+     1405   10 86      BPL &138D
 .fsFound
-     13EA   86 76      STX &76
-     13EC   A5 75      LDA &75
-     13EE   85 F4      STA &F4
-     13F0   8D 30 FE   STA &FE30
-     13F3   A2 00      LDX #&00
+     1407   86 76      STX &76
+     1409   A5 75      LDA &75
+     140B   85 F4      STA &F4
+     140D   8D 30 FE   STA &FE30
+     1410   A2 00      LDX #&00
 .fsMsg1
-     13F5   BD 33 14   LDA &1433,X
-     13F8   F0 06      BEQ &1400
-     13FA   20 EE FF   JSR &FFEE
-     13FD   E8         INX
-     13FE   D0 F5      BNE &13F5
+     1412   BD 50 14   LDA &1450,X
+     1415   F0 06      BEQ &141D
+     1417   20 EE FF   JSR &FFEE
+     141A   E8         INX
+     141B   D0 F5      BNE &1412
 .fsMsg2
-     1400   A5 76      LDA &76
-     1402   C9 FF      CMP #&FF
-     1404   F0 1E      BEQ &1424
-     1406   C9 0A      CMP #&0A
-     1408   90 02      BCC &140C
-     140A   69 06      ADC #&06
+     141D   A5 76      LDA &76
+     141F   C9 FF      CMP #&FF
+     1421   F0 1E      BEQ &1441
+     1423   C9 0A      CMP #&0A
+     1425   90 02      BCC &1429
+     1427   69 06      ADC #&06
 .fsDigit
-     140C   69 30      ADC #&30
-     140E   20 EE FF   JSR &FFEE
-     1411   A2 14      LDX #&14
-     1413   A5 73      LDA &73
-     1415   D0 02      BNE &1419
-     1417   A2 22      LDX #&22
+     1429   69 30      ADC #&30
+     142B   20 EE FF   JSR &FFEE
+     142E   A2 14      LDX #&14
+     1430   A5 73      LDA &73
+     1432   D0 02      BNE &1436
+     1434   A2 22      LDX #&22
 .fsPrint2
-     1419   BD 33 14   LDA &1433,X
-     141C   F0 0A      BEQ &1428
-     141E   20 EE FF   JSR &FFEE
-     1421   E8         INX
-     1422   D0 F5      BNE &1419
+     1436   BD 50 14   LDA &1450,X
+     1439   F0 0A      BEQ &1445
+     143B   20 EE FF   JSR &FFEE
+     143E   E8         INX
+     143F   D0 F5      BNE &1436
 .fsNone
-     1424   A2 2C      LDX #&2C
-     1426   D0 F1      BNE &1419
+     1441   A2 2C      LDX #&2C
+     1443   D0 F1      BNE &1436
 .fsWait
-     1428   A9 81      LDA #&81
-     142A   A2 FA      LDX #&FA
-     142C   A0 00      LDY #&00
-     142E   20 F4 FF   JSR &FFF4
-     1431   28         PLP
-     1432   60         RTS
+     1445   A9 81      LDA #&81
+     1447   A2 FA      LDX #&FA
+     1449   A0 00      LDY #&00
+     144B   20 F4 FF   JSR &FFF4
+     144E   28         PLP
+     144F   60         RTS
 .fsText
-     1433   45 4C 49 ...
-     1446   00
+     1450   45 4C 49 ...
+     1463   00
 .fsText2
-     1447   20 28 4E ...
-     1452   0A
-     1453   0D
-     1454   00
+     1464   20 28 4E ...
+     146F   0A
+     1470   0D
+     1471   00
 .fsText3
-     1455   20 28 66 ...
-     145C   0A
-     145D   0D
-     145E   00
+     1472   20 28 66 ...
+     1479   0A
+     147A   0D
+     147B   00
 .fsText4
-     145F   6E 6F 6E ...
-     1469   0A
-     146A   0D
-     146B   00
+     147C   6E 6F 6E ...
+     1486   0A
+     1487   0D
+     1488   00
 .MESS1
-     146C   4C 2E 42 ...
-     147D   0D
+     1489   4C 2E 42 ...
+     149A   0D
 .MESS2
-     147E   4C 2E 42 ...
-     148E   0D
+     149B   4C 2E 42 ...
+     14AB   0D
 .MESS3
-     148F   44 49 52 ...
-     1494   0D
+     14AC   44 49 52 ...
+     14B1   0D
 .privateRAM
 .staZpY
      A000   91 70      STA (&70),Y
@@ -530,7 +548,7 @@
      A003   91 72      STA (&72),Y
      A005   60         RTS
 .endRAM
-S.M128Elt &1100  &149B  &1100  &1100 
+S.M128Elt &1100  &14B8  &1100  &1100 
 Saving file '3-assembled-output/M128Elt.bin'
 .ZP
      0000
