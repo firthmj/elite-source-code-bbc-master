@@ -68,6 +68,18 @@ else
   remove-checksums=FALSE
 endif
 
+ifeq ($(econet), yes)
+  econet-build=TRUE
+else
+  econet-build=FALSE
+endif
+
+ifeq ($(cmdrdirs), no)
+  cmdr-dirs=FALSE
+else
+  cmdr-dirs=TRUE
+endif
+
 ifeq ($(match), no)
   match-original-binaries=FALSE
 else
@@ -87,6 +99,8 @@ all:
 	echo _MATCH_ORIGINAL_BINARIES=$(match-original-binaries) >> 1-source-files/main-sources/elite-build-options.asm
 	echo _MAX_COMMANDER=$(max-commander) >> 1-source-files/main-sources/elite-build-options.asm
 	echo _DELTA14B=$(delta14b) >> 1-source-files/main-sources/elite-build-options.asm
+	echo _ECONET=$(econet-build) >> 1-source-files/main-sources/elite-build-options.asm
+	echo _CMDR_DIRS=$(cmdr-dirs) >> 1-source-files/main-sources/elite-build-options.asm
 	$(BEEBASM) -i 1-source-files/main-sources/elite-loader.asm -v > 3-assembled-output/compile.txt
 	$(BEEBASM) -i 1-source-files/main-sources/elite-source.asm -v >> 3-assembled-output/compile.txt
 	$(BEEBASM) -i 1-source-files/main-sources/elite-data.asm -v >> 3-assembled-output/compile.txt

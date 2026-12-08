@@ -56,11 +56,31 @@
  PUTFILE "3-assembled-output/BDATA.bin", "BPData", &000000, &000000
  PUTFILE "3-assembled-output/BCODE.bin", "BPCode", &FF1200, &FF0000 + _BCODE_EXEC
 
+IF _ECONET
+ PUTFILE "1-source-files/other-files/E.MAX.bin", "C.MAX", &000000, &000000
+ELSE
  PUTFILE "1-source-files/other-files/E.MAX.bin", "E.MAX", &000000, &000000
+ENDIF
+IF _ECONET
+ PUTFILE "1-source-files/other-files/E.MISS1.bin", "C.MISS1", &000000, &000000
+ELSE
  PUTFILE "1-source-files/other-files/E.MISS1.bin", "E.MISS1", &000000, &000000
+ENDIF
+IF _ECONET
+ PUTFILE "1-source-files/other-files/E.MISS2.bin", "C.MISS2", &000000, &000000
+ELSE
  PUTFILE "1-source-files/other-files/E.MISS2.bin", "E.MISS2", &000000, &000000
+ENDIF
+IF _ECONET
+ PUTFILE "1-source-files/other-files/E.FIGHT.bin", "C.FIGHT", &000000, &000000
+ELSE
  PUTFILE "1-source-files/other-files/E.FIGHT.bin", "E.FIGHT", &000000, &000000
+ENDIF
+IF _ECONET
+ PUTFILE "1-source-files/other-files/E.Mike26.bin", "C.Mike26", &000000, &000000
+ELSE
  PUTFILE "1-source-files/other-files/E.Mike26.bin", "E.Mike26", &000000, &000000
+ENDIF
 
                         \ --- End of replacement ------------------------------>
 

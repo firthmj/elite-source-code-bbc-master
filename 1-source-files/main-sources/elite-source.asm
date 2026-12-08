@@ -11633,11 +11633,29 @@ NEXT
 
 .ENTRY
 
+IF NOT(_ECONET)
+
  LDX #LO(MESS3)         \ Set (Y X) to point to MESS3 ("DIR E")
  LDY #HI(MESS3)
 
  JSR OSCLI              \ Call OSCLI to run the OS command in MESS3, which
                         \ changes the disc directory to E
+
+ELIF _CMDR_DIRS
+
+ LDX #LO(MESS1)         \ Set (Y X) to point to MESS1 ("DIR")
+ LDY #HI(MESS1)
+
+ JSR OSCLI              \ Call OSCLI to run the OS command in MESS1, which
+                        \ changes the directory to the user's main directory
+
+ LDX #LO(MESS2)         \ Set (Y X) to point to MESS2 ("DIR EliteCmdrs")
+ LDY #HI(MESS2)
+
+ JSR OSCLI              \ Call OSCLI to run the OS command in MESS2, which
+                        \ changes the directory to EliteCmdrs
+
+ENDIF
 
  LDA &00F4              \ Set bit 7 of the ROM Select latch at SHEILA &30 to
  ORA #%10000000         \ switch the 12K of private RAM into &8000-&AFFF
@@ -11659,10 +11677,26 @@ NEXT
 
                         \ --- Mod: Code added for BBC Micro B+: --------------->
 
+IF NOT(_ECONET)
+
 .MESS3
 
  EQUS "DIR E"
  EQUB 13
+
+ELSE
+
+.MESS1
+
+ EQUS "DIR"             \ Change to the user's main directory on the network
+ EQUB 13
+
+.MESS2
+
+ EQUS "DIR EliteCmdrs"  \ Change to the EliteCmdrs folder in the user's main
+ EQUB 13                \ directory on the network
+
+ENDIF
 
                         \ --- End of added code ------------------------------->
 
@@ -41155,7 +41189,7 @@ ENDIF
 
 .CATS
 
-IF _SNG47
+IF NOT(_ECONET)
 
  JSR GTDRV              \ Get an ASCII disc drive number from the keyboard in A,
                         \ setting the C flag if an invalid drive number was
@@ -41174,10 +41208,8 @@ IF _SNG47
                         \ contains the {drive number} jump code, which calls
                         \ MT16 to print the character in DTW7)
 
-ELIF _COMPACT
+ELSE
 
- JSR GTDIR              \ Get a directory name from the keyboard and change to
-                        \ that directory
 
 ENDIF
 
@@ -41190,7 +41222,7 @@ ENDIF
 
  STA XC                 \ Move the text cursor to column 1
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -41200,12 +41232,8 @@ IF _SNG47
 
                         \ --- End of removed code ----------------------------->
 
-ELIF _COMPACT
+ELSE
 
- JSR NMIRELEASE         \ Release the NMI workspace (&00A0 to &00A7) so the MOS
-                        \ can use it, and store the top part of zero page in the
-                        \ the buffer at &3000, as it gets corrupted by the MOS
-                        \ during disc access
 
 ENDIF
 
@@ -41282,7 +41310,7 @@ ENDIF
                         \ entered as part of the catalogue process, so jump to
                         \ SVE to display the disc access menu
 
-IF _SNG47
+IF NOT(_ECONET)
 
  LDA CTLI+4             \ The call to CATS above put the drive number into
  STA DELI+8             \ CTLI+4, so copy the drive number into DELI+8 so that
@@ -41300,7 +41328,7 @@ ENDIF
  TYA                    \ If no text was entered (Y = 0) then jump to SVE to
  BEQ SVE                \ display the disc access menu
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ We now copy the entered filename from INWK to DELI, so
                         \ that it overwrites the filename part of the string,
@@ -41328,7 +41356,7 @@ IF _SNG47
 
                         \ --- End of replacement ------------------------------>
 
-ELIF _COMPACT
+ELSE
 
                         \ We now copy the entered filename from INWK to DELI, so
                         \ that it overwrites the filename part of the string,
@@ -41342,7 +41370,7 @@ ENDIF
 
 .DELL1
 
-IF _SNG47
+IF NOT(_ECONET)
 
  LDA INWK+4,X           \ Copy the X-th byte of INWK+4 to the X-th byte of
  STA DELI+9,X           \ DELI+9
@@ -41360,7 +41388,7 @@ IF _SNG47
 
                         \ --- End of removed code ----------------------------->
 
-ELIF _COMPACT
+ELSE
 
  LDA INWK+5,X           \ Copy the X-th byte of INWK+5 to the X-th byte of
  STA DELI+7,X           \ DELI+7
@@ -41370,10 +41398,6 @@ ELIF _COMPACT
  BPL DELL1              \ Loop back to DELL1 to copy the next character until we
                         \ have copied the whole filename
 
- JSR NMIRELEASE         \ Release the NMI workspace (&00A0 to &00A7) so the MOS
-                        \ can use it, and store the top part of zero page in the
-                        \ the buffer at &3000, as it gets corrupted by the MOS
-                        \ during disc access
 
 ENDIF
 
@@ -41497,7 +41521,7 @@ ENDIF
                         \ to load (including drive number and directory) into
                         \ INWK
 
-IF _SNG47
+IF NOT(_ECONET)
 
  JSR GTDRV              \ Get an ASCII disc drive number from the keyboard in A,
                         \ setting the C flag if an invalid drive number was
@@ -41608,7 +41632,7 @@ ENDIF
  BPL copyme2            \ Loop back until we have copied all the bytes in the
                         \ commander data block
 
-IF _SNG47
+IF NOT(_ECONET)
 
  JSR GTDRV              \ Get an ASCII disc drive number from the keyboard in A,
                         \ setting the C flag if an invalid drive number was
@@ -41831,12 +41855,12 @@ ENDIF
 
 .CTLI
 
-IF _SNG47
+IF NOT(_ECONET)
 
  EQUS "CAT 1"           \ The "1" part of the string is overwritten with the
  EQUB 13                \ actual drive number by the CATS routine
 
-ELIF _COMPACT
+ELSE
 
  EQUS "CAT"             \ The Master Compact only has one drive, so the CAT
  EQUB 13                \ command always catalogues that drive
@@ -41854,12 +41878,12 @@ ENDIF
 
 .DELI
 
-IF _SNG47
+IF NOT(_ECONET)
 
  EQUS "DELETE :1.1234567"
  EQUB 13
 
-ELIF _COMPACT
+ELSE
 
  EQUS "DELETE 1234567890"
  EQUB 13
@@ -41895,7 +41919,7 @@ ENDIF
 
 .savosc
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -41909,9 +41933,9 @@ IF _SNG47
 
                         \ --- End of replacement ------------------------------>
 
-ELIF _COMPACT
+ELSE
 
- EQUS "SAVE JAMESON  E7E +100 0 0"
+ EQUS "SAVE JAMESON  ", STR$~(LSX2), " +100 0 0"
  EQUB 13
 
 ENDIF
@@ -41927,7 +41951,7 @@ ENDIF
 
 .lodosc
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -41941,9 +41965,9 @@ IF _SNG47
 
                         \ --- End of replacement ------------------------------>
 
-ELIF _COMPACT
+ELSE
 
- EQUS "LOAD JAMESON  E7E"
+ EQUS "LOAD JAMESON  ", STR$~(LSX2)
  EQUB 13
 
 ENDIF
@@ -42027,7 +42051,7 @@ ENDIF
  BEQ wfileL4            \ reached the end of the name, so jump to wfileL4 as we
                         \ have now copied the whole name
 
-IF _SNG47
+IF NOT(_ECONET)
 
  STA savosc+10,Y        \ Store the Y-th character of the commander name in the
                         \ Y-th character of savosc+10, where savosc+10 points to
@@ -42035,13 +42059,13 @@ IF _SNG47
                         \
                         \   "SAVE :1.E.JAMESON  E7E +100 0 0"
 
-ELIF _COMPACT
+ELSE
 
  STA savosc+5,Y         \ Store the Y-th character of the commander name in the
                         \ Y-th character of savosc+5, where savosc+5 points to
                         \ the JAMESON part of the save command in savosc:
                         \
-                        \   "SAVE JAMESON  E7E +100 0 0"
+                        \   "SAVE JAMESON  ", STR$~(LSX2), " +100 0 0"
 
 ENDIF
 
@@ -42060,13 +42084,13 @@ ENDIF
 
 .wfileL5
 
-IF _SNG47
+IF NOT(_ECONET)
 
  STA savosc+10,Y        \ Store the Y-th character of the commander name in the
                         \ Y-th character of savosc+10, which will be directly
                         \ after the last letter we copied above
 
-ELIF _COMPACT
+ELSE
 
  STA savosc+5,Y         \ Store the Y-th character of the commander name in the
                         \ Y-th character of savosc+5, which will be directly
@@ -42080,7 +42104,7 @@ ENDIF
  BCC wfileL4            \ name, so loop back to wfileL4 to blank the next one
                         \ until the save string is ready for use
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -42090,12 +42114,8 @@ IF _SNG47
 
                         \ --- End of removed code ----------------------------->
 
-ELIF _COMPACT
+ELSE
 
- JSR NMIRELEASE         \ Release the NMI workspace (&00A0 to &00A7) so the MOS
-                        \ can use it, and store the top part of zero page in the
-                        \ the buffer at &3000, as it gets corrupted by the MOS
-                        \ during disc access
 
 ENDIF
 
@@ -42154,7 +42174,7 @@ ENDIF
  BEQ rfileL4            \ reached the end of the filename, so jump to rfileL4 as
                         \ we have now copied the whole filename
 
-IF _SNG47
+IF NOT(_ECONET)
 
  STA lodosc+10,Y        \ Store the Y-th character of the filename in the Y-th
                         \ character of lodosc+10, where lodosc+10 points to the
@@ -42162,13 +42182,13 @@ IF _SNG47
                         \
                         \   "LOAD :1.E.JAMESON  E7E"
 
-ELIF _COMPACT
+ELSE
 
  STA lodosc+5,Y         \ Store the Y-th character of the filename in the Y-th
                         \ character of lodosc+5, where lodosc+5 points to the
                         \ JAMESON part of the load command in lodosc:
                         \
-                        \   "LOAD JAMESON  E7E"
+                        \   "LOAD JAMESON  ", STR$~(LSX2)
 
 ENDIF
 
@@ -42187,13 +42207,13 @@ ENDIF
 
 .rfileL5
 
-IF _SNG47
+IF NOT(_ECONET)
 
  STA lodosc+10,Y        \ Store the Y-th character of the filename in the Y-th
                         \ character of lodosc+10, which will be directly after
                         \ the last letter we copied above
 
-ELIF _COMPACT
+ELSE
 
  STA lodosc+5,Y         \ Store the Y-th character of the filename in the Y-th
                         \ character of lodosc+5, which will be directly after
@@ -42207,7 +42227,7 @@ ENDIF
  BCC rfileL4            \ name, so loop back to rfileL4 to blank the next one
                         \ until the load string is ready for use
 
-IF _SNG47
+IF NOT(_ECONET)
 
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
@@ -42217,12 +42237,8 @@ IF _SNG47
 
                         \ --- End of removed code ----------------------------->
 
-ELIF _COMPACT
+ELSE
 
- JSR NMIRELEASE         \ Release the NMI workspace (&00A0 to &00A7) so the MOS
-                        \ can use it, and store the top part of zero page in the
-                        \ the buffer at &3000, as it gets corrupted by the MOS
-                        \ during disc access
 
 ENDIF
 
