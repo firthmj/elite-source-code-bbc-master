@@ -9407,7 +9407,7 @@ ENDIF
  LDX CATF               \ If CATF = 0, jump to RR5, otherwise we are printing a
  BEQ RR5                \ disc catalogue
 
-IF _SNG47
+IF NOT(_ECONET)
 
  CPY #' '               \ If the character we want to print in Y is a space,
  BNE RR5                \ jump to RR5
@@ -9427,7 +9427,7 @@ IF _SNG47
  BEQ RR4                \ to RR4 to restore the registers and return from the
                         \ subroutine, thus omitting this column
 
-ELIF _COMPACT
+ELSE
 
  CMP #21                \ If A < 21, i.e. the text cursor is in column 0-20,
  BCC RR5                \ jump to RR5 to skip the following
@@ -9529,7 +9529,7 @@ ENDIF
  BCC RR3                \ we are on rows 0-23), then jump to RR3 to print the
                         \ character
 
-IF _SNG47
+IF NOT(_ECONET)
 
  JSR TTX66              \ Otherwise we are off the bottom of the screen, so
                         \ clear the screen and draw a border box
@@ -9541,7 +9541,7 @@ IF _SNG47
 
                         \ --- End of removed code ----------------------------->
 
-ELIF _COMPACT
+ELSE
 
  LDA CATF               \ If CATF = 0, skip the next two instructions, as we are
  BEQ P%+7               \ not printing a disc catalogue
@@ -50611,6 +50611,17 @@ ENDIF
 \   A                   Contains the same as X
 \
 \ ******************************************************************************
+
+IF _ECONET
+
+.RETURN
+
+ LDA #&49               \ Set A to the internal key number for RETURN and jump
+ BNE DKS5               \ to DKS5 to scan the keyboard (skipping the LDA #1
+                        \ instruction at CTRL), returning X = A with bit 7 set
+                        \ if RETURN is being pressed
+
+ENDIF
 
 IF _SNG47
 
