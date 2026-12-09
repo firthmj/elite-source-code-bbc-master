@@ -58,26 +58,14 @@
 
                         \ --- And replaced by: -------------------------------->
 
-IF _ECONET
-
- CODE% = &1200          \ The address where the code will be run (the Econet
-                        \ build is run with PAGE = &1200)
+ CODE% = &1200          \ The address where the code will be run (this is above
+                        \ the &1100 used by the original, so that the same
+                        \ loader works with PAGE = &1200 under Econet)
 
  LOAD% = &1200          \ The address where the code will be loaded
 
  BDATA% = &1400         \ The address where BDATA is loaded, which is above the
                         \ end of the code that runs after BDATA is loaded
-
-ELSE
-
- CODE% = &1100          \ The address where the code will be run
-
- LOAD% = &1100          \ The address where the code will be loaded
-
- BDATA% = &1300         \ The address where BDATA is loaded, which is above the
-                        \ end of the code that runs after BDATA is loaded
-
-ENDIF
 
                         \ --- End of replacement ------------------------------>
 
