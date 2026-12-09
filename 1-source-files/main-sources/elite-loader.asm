@@ -58,9 +58,26 @@
 
                         \ --- And replaced by: -------------------------------->
 
+IF _ECONET
+
+ CODE% = &1200          \ The address where the code will be run (the Econet
+                        \ build is run with PAGE = &1200)
+
+ LOAD% = &1200          \ The address where the code will be loaded
+
+ BDATA% = &1400         \ The address where BDATA is loaded, which is above the
+                        \ end of the code that runs after BDATA is loaded
+
+ELSE
+
  CODE% = &1100          \ The address where the code will be run
 
  LOAD% = &1100          \ The address where the code will be loaded
+
+ BDATA% = &1300         \ The address where BDATA is loaded, which is above the
+                        \ end of the code that runs after BDATA is loaded
+
+ENDIF
 
                         \ --- End of replacement ------------------------------>
 
@@ -551,7 +568,7 @@ ENDIF
 
                         \ --- And replaced by: -------------------------------->
 
- LDA #&13               \ Set ZP(1 0) = &1300
+ LDA #HI(BDATA%)         \ Set ZP(1 0) = BDATA%
  STA ZP+1
  LDA #0
  STA ZP
@@ -701,6 +718,12 @@ ENDIF
 \  Deep dive: Drawing Saturn on the loading screen
 \
 \ ******************************************************************************
+
+
+ ASSERT P% <= BDATA%     \ The code that runs after BDATA is loaded (up to the
+                        \ OSCLI call that runs BCODE) and its strings must lie
+                        \ below the BDATA load address, as BDATA overwrites
+                        \ everything above it
 
 .PLL1
 
@@ -1651,7 +1674,8 @@ ENDIF
 
 .MESS1
 
- EQUS "L.BPData FFFF1300"    \ This is short for "*LOAD BPData FFFF1300"
+ EQUS "L.BPData FFFF", STR$~(BDATA%)
+                        \ This is short for "*LOAD BPData FFFF1300" (or 1400)
  EQUB 13
 
 \ ******************************************************************************

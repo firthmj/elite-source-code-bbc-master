@@ -61,6 +61,10 @@
 
  LOAD% = &1200          \ The address where the code will be loaded
 
+ swrBank = &7FFF         \ The sideways RAM bank number set by the loader (see
+                        \ FINDSWR), which must not be overwritten by BCODE
+                        \ (&FF if no bank was found)
+
                         \ --- End of replacement ------------------------------>
 
  Q% = _MAX_COMMANDER    \ Set Q% to TRUE to max out the default commander, FALSE
@@ -2427,10 +2431,42 @@ ENDIF
 
  JSR OSCLI              \ Call OSCLI to run the command
 
- LDA &00F4              \ Set bit 7 of the ROM Select latch at SHEILA &30 to
- ORA #%10000000         \ switch the 12K of private RAM into &8000-&AFFF
- STA &00F4
- STA VIA+&30
+                        \ Fall through into SWRON to page private RAM back in
+
+\ ******************************************************************************
+\
+\       Name: SWRON
+\       Type: Subroutine
+\   Category: Utility routines
+\    Summary: Page in the private RAM and the sideways RAM bank found by the
+\             loader
+\
+\ ------------------------------------------------------------------------------
+\
+\ This sets bit 7 of the ROM Select latch to switch the 12K of private RAM into
+\ &8000-&AFFF, and selects the sideways RAM bank in swrBank (if one was found),
+\ so the top 4K of that bank appears at &B000-&BFFF. If no bank was found, the
+\ currently selected bank is left as it is.
+\
+\ ******************************************************************************
+
+.SWRON
+
+ LDA swrBank            \ Set A to the sideways RAM bank number, or &FF if the
+ BMI swr1               \ loader didn't find a bank, in which case jump to swr1
+
+ ORA #%10000000         \ Set bit 7 of A to switch in the private RAM
+ BNE swr2               \ Jump to swr2 (this BNE is effectively a JMP)
+
+.swr1
+
+ LDA &00F4              \ Keep the current bank and set bit 7 of the ROM Select
+ ORA #%10000000         \ latch to switch in the private RAM
+
+.swr2
+
+ STA &00F4              \ Update the RAM copy of the ROM Select latch first,
+ STA VIA+&30            \ then the latch itself at SHEILA &30
 
  RTS                    \ Return from the subroutine
 
@@ -2480,10 +2516,8 @@ ENDIF
 
                         \ --- Mod: Code added for BBC Micro B+: --------------->
 
- LDA &00F4              \ Set bit 7 of the ROM Select latch at SHEILA &30 to
- ORA #%10000000         \ switch the 12K of private RAM into &8000-&AFFF
- STA &00F4
- STA VIA+&30
+ JSR SWRON              \ Switch in the 12K of private RAM at &8000-&AFFF and
+                        \ the sideways RAM bank at &B000-&BFFF
 
                         \ --- End of added code ------------------------------->
 
@@ -11657,10 +11691,8 @@ ELIF _CMDR_DIRS
 
 ENDIF
 
- LDA &00F4              \ Set bit 7 of the ROM Select latch at SHEILA &30 to
- ORA #%10000000         \ switch the 12K of private RAM into &8000-&AFFF
- STA &00F4
- STA VIA+&30
+ JSR SWRON              \ Switch in the 12K of private RAM at &8000-&AFFF and
+                        \ the sideways RAM bank at &B000-&BFFF
 
  JMP S%                 \ Jump to S% to start the game
 
@@ -52095,9 +52127,6 @@ ENDIF
 \ Save BCODE.unprot.bin
 \
 \ ******************************************************************************
-
- swrBank = &7FFF         \ The sideways RAM bank number set by the loader (see
-                        \ FINDSWR), which must not be overwritten by BCODE
 
  ASSERT P% <= swrBank
 

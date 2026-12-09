@@ -52,7 +52,11 @@
 
                         \ --- And replaced by: -------------------------------->
 
+IF _ECONET
+ PUTFILE "3-assembled-output/M128Elt.bin", "BPElt", &FF1200, &FF1243
+ELSE
  PUTFILE "3-assembled-output/M128Elt.bin", "BPElt", &FF1100, &FF1143
+ENDIF
  PUTFILE "3-assembled-output/BDATA.bin", "BPData", &000000, &000000
  PUTFILE "3-assembled-output/BCODE.bin", "BPCode", &FF1200, &FF0000 + _BCODE_EXEC
 
