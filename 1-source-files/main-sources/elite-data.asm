@@ -5765,6 +5765,8 @@ ENDIF
  ETWO '-', '-'
  EQUB VE
 
+IF NOT(_ECONET)
+
  EJMP 12                \ Token 2:      "{cr}
  ECHR 'W'               \                WHICH DRIVE?"
  ECHR 'H'               \
@@ -5774,9 +5776,24 @@ ENDIF
  ECHR ' '
  ETOK 151
  ECHR '?'
- EQUB VE
 
-IF _SNG47
+ENDIF
+
+ EQUB VE             \ In the Econet build there is no drive prompt, so this
+                        \ token is left empty to save space
+
+IF _ECONET
+
+ ETOK 150               \ Token 3:      "{clear screen}
+ ETOK 151               \                {draw box around title}
+ ETOK 152               \                {all caps}
+ ETWO '-', '-'          \                {tab 6}DIRECTORY CATALOGUE
+ EQUB VE                \                {crlf}
+                        \               "
+                        \
+                        \ Encoded as:   "[150][151][152]<215>"
+
+ELIF _SNG47
 
  ETOK 150               \ Token 3:      "{clear screen}
  ETOK 151               \                {draw box around title}
@@ -7524,7 +7541,7 @@ ENDIF
  EQUB VE                \
                         \ Encoded as:   "{9}{11}{1}{8}"
 
-IF _SNG47
+IF NOT(_ECONET)
 
  ECHR 'D'               \ Token 151:    "DRIVE"
  ECHR 'R'               \
@@ -7532,7 +7549,7 @@ IF _SNG47
  ETWO 'V', 'E'
  EQUB VE
 
-ELIF _COMPACT
+ELSE
 
  ECHR 'D'               \ Token 151:    "DIRECTORY"
  ECHR 'I'               \
