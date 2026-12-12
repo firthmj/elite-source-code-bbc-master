@@ -56,6 +56,7 @@
  PUTFILE "3-assembled-output/BDATA.bin", "BPData", &000000, &000000
  PUTFILE "3-assembled-output/BCODE.bin", "BPCode", &FF1200, &FF0000 + _BCODE_EXEC
 
+ PUTFILE "1-source-files/other-files/CopyEl.txt", "CopyEl", &000000, &000000
 IF _ECONET
  PUTFILE "1-source-files/other-files/E.MAX.bin", "C.MAX", &000000, &000000
 ELSE
