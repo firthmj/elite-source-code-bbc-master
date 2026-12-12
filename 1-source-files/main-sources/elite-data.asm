@@ -5662,9 +5662,15 @@ ENDMACRO
  EJMP 1                 \                {all caps}
  EJMP 8                 \                {tab 6} DISK ACCESS MENU{crlf}
  ECHR ' '               \                {lf}
+IF _ECONET
+ ECHR 'F'               \                {sentence case}
+ ECHR 'I'               \                1. LOAD NEW {single cap}COMMANDER{crlf}
+ ETWO 'L', 'E'          \                2. SAVE {single cap}COMMANDER
+ELSE
  ETWO 'D', 'I'          \                {sentence case}
  ECHR 'S'               \                1. LOAD NEW {single cap}COMMANDER{crlf}
  ECHR 'K'               \                2. SAVE {single cap}COMMANDER
+ENDIF
  ECHR ' '               \                   {commander name}{crlf}
  ECHR 'A'               \                3. CATALOGUE DISK{crlf}
  ECHR 'C'               \                4. DELETE FILE{crlf}
@@ -5716,11 +5722,16 @@ ELIF _COMPACT
 
 ENDIF
 
+IF NOT(_ECONET)
+
  ECHR ' '
  ECHR 'D'
  ECHR 'I'
  ECHR 'S'
  ECHR 'K'
+
+ENDIF
+
  ETWO '-', '-'
  ECHR '4'
  ECHR '.'
