@@ -371,6 +371,65 @@
 
  OSCLI = &FFF7          \ The address for the OSCLI routine
 
+IF _ECONET
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+ OSWORD = &FFF1         \ The address for the OSWORD routine
+
+ oswordBlock = &0C00    \ The 12-byte OSWORD parameter block for network calls
+                        \ (this and the transmit buffer have to be in main
+                        \ memory so the network ROM can read them, so we use
+                        \ the user-defined character space at &0C00)
+
+ transmitBuffer = &0C0C \ A 20-byte buffer to hold the data we transmit to the
+                        \ scoreboard machine, in the format:
+                        \
+                        \   * Bytes #0-7 = commander's name, terminated by a
+                        \                  carriage return
+                        \
+                        \   * Byte #8 = commander's legal status
+                        \               0 = clean, 1 = offender, 2 = fugitive
+                        \
+                        \   * Byte #9 = commander's status condition
+                        \               0 = docked, 1 = green
+                        \               2 = yellow, 3 = red
+                        \
+                        \   * Byte #10 = commander's kill count (low byte)
+                        \
+                        \   * Byte #11 = commander's death count
+                        \
+                        \   * Bytes #12-15 = commander's credits (low byte
+                        \                    first, unlike in the game itself)
+                        \
+                        \   * Byte #16 = machine type (0 = BBC Micro SRAM)
+                        \
+                        \   * Bytes #17-18 = reserved for the forwarding
+                        \                    station and network numbers
+                        \
+                        \   * Byte #19 = commander's kill count (high byte)
+
+ endBuffer = &0C20      \ The address of the byte after the transmit buffer
+
+ netTally = &0C20       \ A one-point-per-kill combat score for the scoreboard
+                        \ (2 bytes, so all platforms have the same point
+                        \ system); this is followed by netDeaths so the three
+                        \ bytes can be saved and loaded in a commander file
+
+ netDeaths = &0C22      \ The number of times we have died
+
+ scorePort = &0C23      \ The Econet port on which to talk to the scoreboard
+                        \ machine; if this is zero then the network is
+                        \ disabled and no commander data is transmitted
+
+ scoreStation = &0C24   \ The Econet station number of the scoreboard machine
+
+ scoreNetwork = &0C25   \ The Econet network number of the scoreboard machine
+
+                        \ --- End of added code ------------------------------->
+
+ENDIF
+
 \ ******************************************************************************
 \
 \       Name: ZP
@@ -22451,6 +22510,17 @@ ENDIF
 
 .LAUN
 
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ JSR TransmitCmdrData   \ Transmit the commander data to the scoreboard
+                        \ machine, if it is configured
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
+
  LDY #solaun            \ Call the NOISE routine with Y = 8 to make the sound
  JSR NOISE              \ of the ship launching from the station
 
@@ -30922,6 +30992,22 @@ ENDIF
 
 .TT113
 
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ PHP                    \ Store the flags on the stack so we can return
+                        \ them (the C flag is the result of LCASH)
+
+ JSR TransmitCmdrData   \ Transmit the commander data to the scoreboard
+                        \ machine, if it is configured, as our cash has changed
+
+ PLP                    \ Retrieve the flags from the stack
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
+
  RTS                    \ Return from the subroutine
 
 \ ******************************************************************************
@@ -38661,6 +38747,18 @@ ENDIF
                         \ either be an asteroid (98.5% chance) or, very rarely,
                         \ a cargo canister (1.5% chance)
 
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ JSR TransmitCmdrData   \ Transmit the commander data to the scoreboard
+                        \ machine, if it is configured (this happens every 256
+                        \ iterations of the main loop)
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
+
  LDA MJ                 \ If we are in witchspace following a mis-jump, skip the
  BNE ytq                \ following by jumping down to MLOOP (via ytq above)
 
@@ -40113,6 +40211,17 @@ ENDIF
  TXS                    \ location for the 6502 stack, so this instruction
                         \ effectively resets the stack
 
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ STX netDeaths          \ Set the death count to -1 so it gets incremented to
+                        \ 0 in DEATH2 when we start a new game
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
+
  JSR RESET              \ Call RESET to initialise most of the game variables
 
                         \ Fall through into DEATH2 to start the game
@@ -40140,6 +40249,19 @@ ENDIF
  JSR RES2               \ Reset a number of flight variables and workspaces
                         \ and fall through into the entry code for the game
                         \ to restart from the title screen
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ INC netDeaths          \ Increment the death count
+
+ JSR TransmitCmdrData   \ Transmit the commander data to the scoreboard
+                        \ machine, if it is configured
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
 
 \ ******************************************************************************
 \
@@ -41646,6 +41768,8 @@ ENDIF
  EOR #&A9               \ Store the checksum EOR &A9 in CHK2, the penultimate
  STA CHK2               \ byte of the last saved commander block
 
+IF NOT(_ECONET)
+
                         \ We now copy the current commander data block into the
                         \ TAP% staging area, though this has no effect as we
                         \ then ignore the result (this code is left over from
@@ -41663,6 +41787,8 @@ ENDIF
 
  BPL copyme2            \ Loop back until we have copied all the bytes in the
                         \ commander data block
+
+ENDIF
 
 IF NOT(_ECONET)
 
@@ -41810,6 +41936,29 @@ ENDIF
  DEY                    \ Decrement the loop counter
 
  BPL copyme             \ Loop back until we have copied all NT% bytes
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ LDY #2                 \ Restore the scoreboard scores (netTally, netTally+1
+                        \ and netDeaths) from the last three bytes of the file
+                        \ buffer
+.copyn
+
+ LDA LSX2+253,Y
+ STA netTally,Y
+
+ DEY
+
+ BPL copyn
+
+ INY                    \ Set Y = 0 and zero scorePort to stop transmissions
+ STY scorePort          \ to the scoreboard until it is set up again
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
 
 .LOR
 
@@ -42069,6 +42218,26 @@ ENDIF
 
  BNE wfileL2            \ Loop back until we have zeroed the rest of the
                         \ 256-byte block
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ LDY #2                 \ Store the scoreboard scores (netTally, netTally+1
+                        \ and netDeaths) in the last three bytes of the file
+                        \ buffer so they get saved
+.savetally
+
+ LDA netTally,Y
+ STA LSX2+253,Y
+
+ DEY
+
+ BPL savetally
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
 
  LDY #0                 \ Now we need to change the save command at savosc to
                         \ contain the commander name as the filename, so set an
@@ -43246,6 +43415,25 @@ ENDIF
  JSR RDKEY              \ Scan the keyboard for a key press and return the ASCII
                         \ code of the key pressed in A and X (or 0 for no key
                         \ press)
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ CPX #'N'               \ If "N" is not being pressed, skip to skipNetwork
+ BNE skipNetwork
+
+ BIT swrBank            \ If we have no sideways RAM bank then the scoreboard
+ BMI skipNetwork        \ code is not available, so skip to skipNetwork
+
+ JMP GetNetworkDetails  \ Get the network, station and port numbers for the
+                        \ scoreboard machine
+
+.skipNetwork
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
 
  CPX #'Q'               \ If "Q" is not being pressed, skip to DK6
  BNE DK6
@@ -50646,6 +50834,25 @@ ENDIF
 
 IF _ECONET
 
+.TransmitCmdrData
+
+ LDA scorePort          \ If the network is configured then scorePort is
+ BEQ trcm0              \ non-zero, so do the transmission in sideways RAM,
+ JMP TransmitCmdrBank   \ otherwise just return
+
+.trcm0
+
+ RTS                    \ Return from the subroutine
+
+.SendOverEconet
+
+ JSR OSWORD             \ Call OSWORD with A, X and Y set up by the caller, to
+                        \ send or receive over the network
+
+ JMP SWRON              \ Page our sideways RAM bank back in, as the MOS may
+                        \ have paged it out, and return from the subroutine
+                        \ using a tail call
+
 .RETURN
 
  LDA #&49               \ Set A to the internal key number for RETURN and jump
@@ -51405,6 +51612,23 @@ ENDIF
 
 .davidscockup
 
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+IF _ECONET
+
+ INC netTally           \ Increment the kill count in netTally(1 0)
+ BNE taly1
+ INC netTally+1
+
+.taly1
+
+ JSR TransmitCmdrData   \ Transmit the commander data to the scoreboard
+                        \ machine, if it is configured
+
+ENDIF
+
+                        \ --- End of added code ------------------------------->
+
                         \ Fall through into EXNO3 to make the sound of a
                         \ ship exploding
 
@@ -52140,3 +52364,769 @@ ENDIF
 
  PRINT "Addresses for the execution address of BCODE in elite-disc.asm"
  PRINT "ENTRY = ", ~ENTRY
+
+IF _ECONET
+
+\ ******************************************************************************
+\
+\ Scoreboard code that lives in the sideways RAM bank
+\
+\ This code is assembled to run at &B000, which is where the top 4K of the
+\ sideways RAM bank in swrBank appears while the game is running (see SWRON).
+\ The loader copies the assembled code (BPScore) into the bank. The code can
+\ call routines in main memory, and main memory can call it, but it must not be
+\ the code that is running when the MOS pages in the network ROM, so the call to
+\ OSWORD is made from the SendOverEconet routine in main memory.
+\
+\ ******************************************************************************
+
+ CODE_BANK% = &B000
+
+ ORG CODE_BANK%
+
+ GUARD &C000
+
+\ ******************************************************************************
+\
+\       Name: TransmitCmdrBank
+\       Type: Subroutine
+\   Category: Econet
+\    Summary: Fill the transmit buffer with the commander data that we want to
+\             transmit to the scoreboard machine, and then transmit it
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.TransmitCmdrBank
+
+                        \ We only get here from the TransmitCmdrData stub in
+                        \ main memory, which has already checked that scorePort
+                        \ is non-zero (i.e. the network is configured)
+                        \ Copy the commander's name from NA% to transmitBuffer+0
+                        \ to transmitBuffer+7
+
+ LDX #7                 \ The commander's name can contain a maximum of 7
+                        \ characters, and is terminated by a carriage return,
+                        \ so set up a counter in X to copy 8 characters from
+                        \ NA% to dataToTransmit
+
+.trcm1
+
+ LDA NA%,X              \ Copy the X-th byte of NA% to the X-th byte of
+ STA transmitBuffer,X   \ transmitBuffer
+
+ DEX                    \ Decrement the loop counter
+
+ BPL trcm1              \ Loop back until we have copied all eight bytes
+
+ LDA FIST               \ Fetch the commander's legal status from FIST
+
+ BEQ trcm2              \ If A = 0 then we are clean, so jump to trcm2 to
+                        \ store this value
+
+ CMP #50                \ Set the C flag if A >= 50, so C is set if we have
+                        \ a legal status of 50+ (i.e. we are a fugitive)
+
+ LDA #0                 \ Set A = 1 + C, so if C is not set (i.e. we have a
+ ADC #1                 \ legal status between 1 and 49) then A is set to 1,
+                        \ and if C is set (i.e. we have a legal status of 50+)
+                        \ then A is set to 2
+
+.trcm2
+
+ STA transmitBuffer+8   \ Store the commander's legal status in transmitBuffer+8
+
+ LDX #0                 \ Set X to condition docked (0)
+
+ LDY QQ12               \ Fetch the docked status from QQ12, and if we are
+ BNE trcm3              \ docked, jump to trcm3
+
+ INX                    \ Set X to condition green (1)
+
+ LDY JUNK               \ Set Y to the number of junk items in our local bubble
+                        \ of universe (where junk is asteroids, canisters,
+                        \ escape pods and so on)
+
+ LDA FRIN+2,Y           \ The ship slots at FRIN are ordered with the first two
+                        \ slots reserved for the planet and sun/space station,
+                        \ and then any ships, so if the slot at FRIN+2+Y is not
+                        \ empty (i.e. is non-zero), then that means the number
+                        \ of non-asteroids in the vicinity is at least 1
+
+ BEQ trcm3              \ So if X = 0, there are no ships in the vicinity, so
+                        \ jump to trcm3 to set the ship's condition to green
+
+ INX                    \ Set X to condition yellow (2)
+
+ LDY ENERGY             \ Otherwise we have ships in the vicinity, so we load
+                        \ our energy levels into Y
+
+ CPY #128               \ If energy levels >= 128, jump to trcm3
+ BCS trcm3
+
+ INX                    \ Set X to condition red (3)
+
+.trcm3
+
+ STX transmitBuffer+9   \ Store the commander's condition in transmitBuffer+9
+
+ LDA netTally           \ Copy the commander's combat score from netTally(1 0)
+ STA transmitBuffer+10  \ to transmitBuffer(19 10)
+ LDA netTally+1
+ STA transmitBuffer+19
+
+ LDA netDeaths          \ Copy the commander's death count from netDeaths to
+ STA transmitBuffer+11  \ transmitBuffer+11
+
+ LDA CASH               \ Copy the cash levels from CASH(0 1 2 3) to
+ STA transmitBuffer+15  \ transmitBuffer(15 14 13 12)
+ LDA CASH+1
+ STA transmitBuffer+14
+ LDA CASH+2
+ STA transmitBuffer+13
+ LDA CASH+3
+ STA transmitBuffer+12
+
+ LDA #0                 \ Set machine type to 0 (BBC Micro with sideways RAM)
+ STA transmitBuffer+16
+
+                        \ Fall through into TransmitData to transmit the data
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: TransmitData
+\       Type: Subroutine
+\   Category: Econet
+\    Summary: Send the commander data to the scoreboard machine
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.TransmitData
+
+ LDA #&80               \ Set the control byte in byte #0 of the parameter block
+ STA oswordBlock
+
+ LDA scorePort          \ Set the port number in byte #1 of the parameter block
+ STA oswordBlock+1
+
+ LDA scoreStation       \ Copy the scoreboard machine's Econet station number
+ STA oswordBlock+2      \ from scoreStation to byte #2 of the parameter block
+
+ LDA scoreNetwork       \ Copy the scoreboard machine's Econet network number
+ STA oswordBlock+3      \ from scoreNetwork to byte #3 of the parameter block
+
+ LDA #LO(transmitBuffer)    \ Put the address of the transmit buffer into bytes
+ STA oswordBlock+4          \ #4-7 of the parameter block
+ LDA #HI(transmitBuffer)
+ STA oswordBlock+5
+ LDA #0
+ STA oswordBlock+6
+ STA oswordBlock+7
+
+ STA oswordBlock+10     \ Put the end address of the transmit buffer into bytes
+ STA oswordBlock+11     \ #8-11 of the parameter block
+ LDA #LO(endBuffer)
+ STA oswordBlock+8
+ LDA #HI(endBuffer)
+ STA oswordBlock+9
+
+ LDX #LO(oswordBlock)   \ Set (Y X) to the address of the OSWORD parameter
+ LDY #HI(oswordBlock)   \ block
+
+ LDA #16                \ Call OSWORD with A = 16 to transmit the contents of
+ JMP SendOverEconet     \ the transmit buffer to the scoreboard machine, using
+                        \ the routine in main memory, as we can't be running
+                        \ code in this sideways RAM bank while the MOS pages in
+                        \ the network ROM (SendOverEconet pages us back in and
+                        \ returns to our caller, so this is a tail call)
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: GetNetworkDetails
+\       Type: Subroutine
+\   Category: Econet
+\    Summary: Edit the scoreboard machine's network, station and port numbers,
+\             in that order
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.GetNetworkDetails
+
+ LDA #8                 \ Clear the top part of the screen, draw a white border,
+ JSR TRADEMODE          \ and set up a printable trading screen with a view type
+                        \ in QQ11 of 8 (Status Mode screen)
+
+ LDA #10                \ Move the text cursor to column 10
+ JSR DOXC
+
+ LDA #5                 \ Print extended token 5 ("NETWORK")
+ JSR PrintToken
+
+ LDA #4                 \ Print extended token 4 (" MENU{crlf}{crlf}")
+ JSR PrintToken
+
+ JSR NLIN4              \ Draw a horizontal line at pixel row 19 to box in the
+                        \ title, and move the text cursor down one line
+
+ LDY #&FF               \ Set maximum number for gnum to 255
+ STY QQ25
+
+ LDA #&60               \ Modify gnum so that errors return rather than jumping
+ STA BAY2               \ to the inventory screen
+
+ LDA #5                 \ Print extended token 5 ("NETWORK")
+ JSR PrintToken
+
+ LDA #3                 \ Print extended token 3 (" NUMBER   ")
+ JSR PrintToken
+
+ LDX scoreNetwork       \ Get the current scoreboard network number from
+                        \ scoreNetwork
+
+ JSR GetNumber          \ Print the number in X to 4 digits, followed by a
+                        \ question mark, and wait for a number to be entered,
+                        \ returning the result in A
+
+ BEQ gnet1              \ If no number was entered, skip the following
+                        \ instruction
+
+ STA scoreNetwork       \ Store the network number in scoreNetwork
+
+.gnet1
+
+ JSR TT67               \ Print two newlines
+ JSR TT67
+
+ LDA #1                 \ Print extended token 5 ("STATION")
+ JSR PrintToken
+
+ LDA #3                 \ Print extended token 3 (" NUMBER   ")
+ JSR PrintToken
+
+ LDX scoreStation       \ Get the current scoreboard station number from the low
+                        \ byte of scoreStation
+
+ JSR GetNumber          \ Print the number in X to 4 digits, followed by a
+                        \ question mark, and wait for a number to be entered,
+                        \ returning the result in A
+
+ BEQ gnet2              \ If no number was entered, skip the following
+                        \ instruction
+
+ STA scoreStation       \ Store the station number in the low byte of
+                        \ scoreStation
+
+.gnet2
+
+ JSR TT67               \ Print two newlines
+ JSR TT67
+
+ LDA #2                 \ Print extended token 2 ("PORT")
+ JSR PrintToken
+
+ LDA #3                 \ Print extended token 3 (" NUMBER   ")
+ JSR PrintToken
+
+ LDA #7                 \ Print extended token 7 ("   ")
+ JSR PrintToken
+
+ LDX scorePort          \ Get the current scoreboard port number from scorePort
+
+ JSR GetNumber          \ Print the number in X to 4 digits, followed by a
+                        \ question mark, and wait for a number to be entered,
+                        \ returning the result in A
+
+ BEQ gnet3              \ If no number was entered, skip the following
+                        \ instruction
+
+ STA scorePort          \ Store the port number in scorePort
+
+.gnet3
+
+ JSR TT67               \ Print two newlines
+ JSR TT67
+
+ LDA #8                 \ Print extended token 8 ("RESET SCORES ")
+ JSR PrintToken
+
+ LDX netTally           \ Get the current combat score from netTally(1 0)
+ LDY netTally+1
+
+ LDA #4                 \ Call TT11 to print the score in (Y X) as a 4-digit
+ CLC                    \ number without a decimal point (by clearing the C
+ JSR TT11               \ flag)
+
+ JSR TT162              \ Print a space
+
+ LDX netDeaths          \ Get the current death count from netDeaths
+
+ CLC                    \ Call pr2 to print the death count as a 3-digit
+ JSR pr2                \ number without a decimal point (by clearing the C
+                        \ flag)
+
+ LDA #9                 \ Print extended token 9 ("  ")
+ JSR PrintToken
+
+ JSR TT214+3            \ Ask a question with a "Y/N?" prompt
+
+ BCC gnet4              \ If the answer was not "yes", jump to gnet4
+
+ LDA #0                 \ The answer was yes, so reset the combat score and
+ STA netTally           \ death count
+ STA netTally+1
+ STA netDeaths
+
+.gnet4
+
+ LDA #&A9               \ Revert the modification to gnum
+ STA BAY2
+
+ JSR TransmitCmdrData   \ Fill the transmit buffer with the commander data that
+                        \ we want to transmit to the scoreboard machine, and
+                        \ then transmit it
+
+ JSR TT67               \ Print two newlines
+ JSR TT67
+
+ LDA #6                 \ Print extended token 6 ("{all caps}OK")
+ JSR PrintToken
+
+ LDY #100               \ Wait for 100/50 of a second (2 seconds)
+ JSR DELAY
+
+ LDX #&FF               \ Set the stack pointer to &01FF, which is the standard
+ TXS                    \ location for the 6502 stack, so this instruction
+                        \ effectively resets the stack
+
+ LDA #f8                \ Jump into the main loop at FRCE, setting the key
+ JMP FRCE               \ "pressed" to red key f8 (so we show the Status Mode
+                        \ screen)
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: GetNumber
+\       Type: Subroutine
+\   Category: Econet
+\    Summary: Print a number, then a question mark, and wait for a number to be
+\             entered
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   X                   The number to print
+\
+\ ------------------------------------------------------------------------------
+\
+\ Returns:
+\
+\   Z flag              Set if no number was entered, clear otherwise
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.GetNumber
+
+ LDA #4                 \ Print the 8-bit number in X to 4 digits, without a
+ CLC                    \ decimal point
+ JSR pr2+2
+
+ LDA #9                 \ Print extended token 9 ("  ")
+ JSR PrintToken
+
+ JSR prq+3              \ Print a question mark
+
+ JSR TT162              \ Print a space
+
+ JSR gnum               \ Call gnum to get a number from the keyboard
+
+ LDX T1                 \ If no number was entered, set the Z flag (so a BEQ
+ CPX #12                \ branch will be taken if nothing is entered)
+
+ RTS                    \ Return from the subroutine
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: EJMP
+\       Type: Macro
+\   Category: Text
+\    Summary: Macro definition for jump tokens in the extended token table
+\  Deep dive: Extended text tokens
+\
+\ ------------------------------------------------------------------------------
+\
+\ The following macro is used when building the extended token table:
+\
+\   EJMP n              Insert a jump to address n in the JMTB table
+\
+\ See the deep dive on "Printing extended text tokens" for details on how jump
+\ tokens are stored in the extended token table.
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   n                   The jump number to insert into the table
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+MACRO EJMP n
+
+ EQUB n EOR VE
+
+ENDMACRO
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: ECHR
+\       Type: Macro
+\   Category: Text
+\    Summary: Macro definition for characters in the extended token table
+\  Deep dive: Extended text tokens
+\
+\ ------------------------------------------------------------------------------
+\
+\ The following macro is used when building the extended token table:
+\
+\   ECHR 'x'            Insert ASCII character "x"
+\
+\ To include an apostrophe, use a backtick character, as in ECHR '`'.
+\
+\ See the deep dive on "Printing extended text tokens" for details on how
+\ characters are stored in the extended token table.
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   'x'                 The character to insert into the table
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+MACRO ECHR x
+
+ IF x = '`'
+  EQUB 39 EOR VE
+ ELSE
+  EQUB x EOR VE
+ ENDIF
+
+ENDMACRO
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: ETOK
+\       Type: Macro
+\   Category: Text
+\    Summary: Macro definition for recursive tokens in the extended token table
+\  Deep dive: Extended text tokens
+\
+\ ------------------------------------------------------------------------------
+\
+\ The following macro is used when building the extended token table:
+\
+\   ETOK n              Insert extended recursive token [n]
+\
+\ See the deep dive on "Printing extended text tokens" for details on how
+\ recursive tokens are stored in the extended token table.
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   n                   The number of the recursive token to insert into the
+\                       table, in the range 129 to 214
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+MACRO ETOK n
+
+ EQUB n EOR VE
+
+ENDMACRO
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: ETWO
+\       Type: Macro
+\   Category: Text
+\    Summary: Macro definition for two-letter tokens in the extended token table
+\  Deep dive: Extended text tokens
+\
+\ ------------------------------------------------------------------------------
+\
+\ The following macro is used when building the extended token table:
+\
+\   ETWO 'x', 'y'       Insert two-letter token "xy"
+\
+\ The newline token can be entered using ETWO '-', '-'.
+\
+\ See the deep dive on "Printing extended text tokens" for details on how
+\ two-letter tokens are stored in the extended token table.
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   'x'                 The first letter of the two-letter token to insert into
+\                       the table
+\
+\   'y'                 The second letter of the two-letter token to insert into
+\                       the table
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+MACRO ETWO t, k
+
+ IF t = '-' AND k = '-' : EQUB 215 EOR VE : ENDIF
+ IF t = 'A' AND k = 'B' : EQUB 216 EOR VE : ENDIF
+ IF t = 'O' AND k = 'U' : EQUB 217 EOR VE : ENDIF
+ IF t = 'S' AND k = 'E' : EQUB 218 EOR VE : ENDIF
+ IF t = 'I' AND k = 'T' : EQUB 219 EOR VE : ENDIF
+ IF t = 'I' AND k = 'L' : EQUB 220 EOR VE : ENDIF
+ IF t = 'E' AND k = 'T' : EQUB 221 EOR VE : ENDIF
+ IF t = 'S' AND k = 'T' : EQUB 222 EOR VE : ENDIF
+ IF t = 'O' AND k = 'N' : EQUB 223 EOR VE : ENDIF
+ IF t = 'L' AND k = 'O' : EQUB 224 EOR VE : ENDIF
+ IF t = 'N' AND k = 'U' : EQUB 225 EOR VE : ENDIF
+ IF t = 'T' AND k = 'H' : EQUB 226 EOR VE : ENDIF
+ IF t = 'N' AND k = 'O' : EQUB 227 EOR VE : ENDIF
+
+ IF t = 'A' AND k = 'L' : EQUB 228 EOR VE : ENDIF
+ IF t = 'L' AND k = 'E' : EQUB 229 EOR VE : ENDIF
+ IF t = 'X' AND k = 'E' : EQUB 230 EOR VE : ENDIF
+ IF t = 'G' AND k = 'E' : EQUB 231 EOR VE : ENDIF
+ IF t = 'Z' AND k = 'A' : EQUB 232 EOR VE : ENDIF
+ IF t = 'C' AND k = 'E' : EQUB 233 EOR VE : ENDIF
+ IF t = 'B' AND k = 'I' : EQUB 234 EOR VE : ENDIF
+ IF t = 'S' AND k = 'O' : EQUB 235 EOR VE : ENDIF
+ IF t = 'U' AND k = 'S' : EQUB 236 EOR VE : ENDIF
+ IF t = 'E' AND k = 'S' : EQUB 237 EOR VE : ENDIF
+ IF t = 'A' AND k = 'R' : EQUB 238 EOR VE : ENDIF
+ IF t = 'M' AND k = 'A' : EQUB 239 EOR VE : ENDIF
+ IF t = 'I' AND k = 'N' : EQUB 240 EOR VE : ENDIF
+ IF t = 'D' AND k = 'I' : EQUB 241 EOR VE : ENDIF
+ IF t = 'R' AND k = 'E' : EQUB 242 EOR VE : ENDIF
+ IF t = 'A' AND k = '?' : EQUB 243 EOR VE : ENDIF
+ IF t = 'E' AND k = 'R' : EQUB 244 EOR VE : ENDIF
+ IF t = 'A' AND k = 'T' : EQUB 245 EOR VE : ENDIF
+ IF t = 'E' AND k = 'N' : EQUB 246 EOR VE : ENDIF
+ IF t = 'B' AND k = 'E' : EQUB 247 EOR VE : ENDIF
+ IF t = 'R' AND k = 'A' : EQUB 248 EOR VE : ENDIF
+ IF t = 'L' AND k = 'A' : EQUB 249 EOR VE : ENDIF
+ IF t = 'V' AND k = 'E' : EQUB 250 EOR VE : ENDIF
+ IF t = 'T' AND k = 'I' : EQUB 251 EOR VE : ENDIF
+ IF t = 'E' AND k = 'D' : EQUB 252 EOR VE : ENDIF
+ IF t = 'O' AND k = 'R' : EQUB 253 EOR VE : ENDIF
+ IF t = 'Q' AND k = 'U' : EQUB 254 EOR VE : ENDIF
+ IF t = 'A' AND k = 'N' : EQUB 255 EOR VE : ENDIF
+
+ENDMACRO
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: ERND
+\       Type: Macro
+\   Category: Text
+\    Summary: Macro definition for random tokens in the extended token table
+\  Deep dive: Extended text tokens
+\
+\ ------------------------------------------------------------------------------
+\
+\ The following macro is used when building the extended token table:
+\
+\   ERND n              Insert recursive token [n]
+\
+\                         * Tokens 0-123 get stored as n + 91
+\
+\ See the deep dive on "Printing extended text tokens" for details on how
+\ random tokens are stored in the extended token table.
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   n                   The number of the random token to insert into the
+\                       table, in the range 0 to 37
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+MACRO ERND n
+
+ EQUB (n + 91) EOR VE
+
+ENDMACRO
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: PrintToken
+\       Type: Subroutine
+\   Category: Text
+\    Summary: Print an extended recursive token from the EconetToken table
+\
+\ ------------------------------------------------------------------------------
+\
+\ Arguments:
+\
+\   A                   The recursive token to be printed, in the range 0-255
+\
+\ ------------------------------------------------------------------------------
+\
+\ Returns:
+\
+\   A                   A is preserved
+\
+\   Y                   Y is preserved
+\
+\   V(1 0)              V(1 0) is preserved
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.PrintToken
+
+ PHA                    \ Store A on the stack, so we can retrieve it later
+
+ TAX                    \ Copy the token number from A into X
+
+ TYA                    \ Store Y on the stack
+ PHA
+
+ LDA V                  \ Store V(1 0) on the stack
+ PHA
+ LDA V+1
+ PHA
+
+ JSR MT19               \ Call MT19 to capitalise the next letter (i.e. set
+                        \ Sentence Case for this word only)
+
+ LDA #LO(EconetToken)   \ Set V to the low byte of EconetToken
+ STA V
+
+ LDA #HI(EconetToken)   \ Set A to the high byte of EconetToken
+
+ JMP DTEN               \ Call DTEN to print token number X from the
+                        \ UniverseToken table and restore the values of A, Y and
+                        \ V(1 0) from the stack, returning from the subroutine
+                        \ using a tail call
+
+                        \ --- End of added code ------------------------------->
+
+\ ******************************************************************************
+\
+\       Name: EconetToken
+\       Type: Variable
+\   Category: Econet
+\    Summary: Extended recursive token table for the Econet configuration page
+\
+\ ******************************************************************************
+
+                        \ --- Mod: Code added for Scoreboard: ----------------->
+
+.EconetToken
+
+ EQUB VE                \ Token 0:      ""
+                        \
+                        \ Encoded as:   ""
+
+ ETWO 'S', 'T'          \ Token 1:    "STATION"
+ ETWO 'A', 'T'
+ ECHR 'I'
+ ETWO 'O', 'N'
+ EQUB VE
+
+ ECHR 'P'               \ Token 2:    "PORT"
+ ETWO 'O', 'R'
+ ECHR 'T'
+ EQUB VE
+
+ ECHR ' '               \ Token 3:    " NUMBER   "
+ ETWO 'N', 'U'
+ ECHR 'M'
+ ECHR 'B'
+ ETWO 'E', 'R'
+ ECHR ' '
+ ECHR ' '
+ ECHR ' '
+ EQUB VE
+
+ ECHR ' '               \ Token 4:    " MENU{crlf}{crlf}"
+ ECHR 'M'
+ ECHR 'E'
+ ETWO 'N', 'U'
+ ETWO '-', '-'
+ ETWO '-', '-'
+ EQUB VE
+
+ ECHR 'N'               \ Token 5:    "NETWORK"
+ ETWO 'E', 'T'
+ ECHR 'W'
+ ETWO 'O', 'R'
+ ECHR 'K'
+ EQUB VE
+
+ EJMP 1                 \ Token 6:    "{all caps}OK"
+ ECHR 'O'
+ ECHR 'K'
+ EQUB VE
+
+ ECHR ' '               \ Token 7:    "   "
+ ECHR ' '
+ ECHR ' '
+ EQUB VE
+
+ ETWO 'R', 'E'          \ Token 8:    "RESET SCORES "
+ ETWO 'S', 'E'
+ ECHR 'T'
+ ECHR ' '
+ ECHR 'S'
+ ECHR 'C'
+ ETWO 'O', 'R'
+ ETWO 'E', 'S'
+ ECHR ' '
+ EQUB VE
+
+ ECHR ' '               \ Token 9:    "  "
+ ECHR ' '
+ EQUB VE
+
+ PRINT "Scoreboard code in sideways RAM bank from ", ~CODE_BANK%, " to ", ~P%-1, " inclusive"
+
+ SAVE "3-assembled-output/BSCORE.bin", CODE_BANK%, P%, CODE_BANK%
+
+ENDIF

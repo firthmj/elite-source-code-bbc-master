@@ -310,6 +310,13 @@ ENDIF
  JSR FINDSWR            \ Look for a sideways RAM bank to use for code in
                         \ &B000-&BFFF, and report the result
 
+IF _ECONET
+
+ JSR LOADSB             \ Load the scoreboard code into the sideways RAM bank
+                        \ (if we found one) and zero the scoreboard variables
+
+ENDIF
+
                         \ --- Mod: Code removed for BBC Micro B+: ------------->
 
 \LDA #16                \ Call OSBYTE with A = 16 and X = 0 to set the ADC to
@@ -1650,6 +1657,89 @@ ENDIF
 
  EQUS "none found", 10, 13
  EQUB 0
+
+IF _ECONET
+
+\ ******************************************************************************
+\
+\       Name: LOADSB
+\       Type: Subroutine
+\   Category: Loader
+\    Summary: Zero the scoreboard variables and load the scoreboard code into
+\             the top 4K of the sideways RAM bank found by FINDSWR
+\
+\ ------------------------------------------------------------------------------
+\
+\ The scoreboard variables live at &0C00-&0C25 (see elite-source.asm). The code
+\ is in the BPScore file, which we load to &3000 (this is overwritten when BDATA
+\ is loaded later) and then copy into &B000-&BFFF with the bank paged in.
+\
+\ ******************************************************************************
+
+.LOADSB
+
+ LDX #&25               \ Zero the scoreboard variables at &0C00-&0C25, so the
+ LDA #0                 \ network starts off disabled (scorePort = 0)
+
+.lsb0
+
+ STA &0C00,X
+ DEX
+ BPL lsb0
+
+ LDA SWRB               \ If no sideways RAM bank was found, there's nowhere
+ CMP #&FF               \ to put the scoreboard code, so return (the game can
+ BEQ lsb2               \ cope as scorePort will stay at zero)
+
+ LDX #LO(MESS5)         \ Set (Y X) to point to MESS5 ("L.BPScore 3000")
+ LDY #HI(MESS5)
+
+ JSR OSCLI              \ Call OSCLI to load the scoreboard code to &3000
+
+ LDA &00F4              \ Store the current ROM Select latch value on the stack
+ PHA
+
+ LDA SWRB               \ Page the sideways RAM bank into &8000-&BFFF
+ STA &00F4
+ STA VIA+&30
+
+ LDA #0                 \ Set ZP(1 0) = &3000 and P(1 0) = &B000
+ STA ZP
+ STA P
+ LDA #&30
+ STA ZP+1
+ LDA #&B0
+ STA P+1
+
+ LDX #16                \ Copy 16 pages (4K) of data
+ LDY #0
+
+.lsb1
+
+ LDA (ZP),Y
+ STA (P),Y
+ INY
+ BNE lsb1
+
+ INC ZP+1
+ INC P+1
+ DEX
+ BNE lsb1
+
+ PLA                    \ Restore the ROM Select latch
+ STA &00F4
+ STA VIA+&30
+
+.lsb2
+
+ RTS                    \ Return from the subroutine
+
+.MESS5
+
+ EQUS "L.BPScore 3000"  \ This is short for "*LOAD BPScore 3000"
+ EQUB 13
+
+ENDIF
 
 \ ******************************************************************************
 \
