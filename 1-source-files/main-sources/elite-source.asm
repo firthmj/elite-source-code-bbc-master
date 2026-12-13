@@ -402,7 +402,7 @@ IF _ECONET
                         \   * Bytes #12-15 = commander's credits (low byte
                         \                    first, unlike in the game itself)
                         \
-                        \   * Byte #16 = machine type (0 = BBC Micro SRAM)
+                        \   * Byte #16 = machine type (6 = BBC Micro B+)
                         \
                         \   * Bytes #17-18 = reserved for the forwarding
                         \                    station and network numbers
@@ -52488,7 +52488,7 @@ IF _ECONET
  LDA CASH+3
  STA transmitBuffer+12
 
- LDA #0                 \ Set machine type to 0 (BBC Micro with sideways RAM)
+ LDA #6                 \ Set machine type to 6 (BBC Micro B+)
  STA transmitBuffer+16
 
                         \ Fall through into TransmitData to transmit the data
