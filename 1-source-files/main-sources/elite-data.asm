@@ -9360,6 +9360,18 @@ ENDIF
 \
 \ ******************************************************************************
 
+IF _ECONET
+
+ SKIPTO &AD90           \ The Econet menu text changes above make the tables
+                        \ shorter, so pad up to the address that the main game
+                        \ code expects for RUTOK, as the code after this point
+                        \ (including the pixel-drawing routines that are called
+                        \ from the main game code) must not move
+
+ENDIF
+
+ ASSERT P% = &AD90      \ RUTOK must be where the main game code expects it
+
 .RUTOK
 
  EQUB VE                \ Token 0:      ""
@@ -10034,6 +10046,9 @@ ENDIF
 \             so that shadow RAM is mapped into &3000-&7FFF
 \
 \ ******************************************************************************
+
+ ASSERT P% = &AFDD      \ DrawPixelEOR must be where the main game code
+                        \ expects it
 
 .DrawPixelEOR
 
