@@ -1450,8 +1450,9 @@ ENDIF
 \   * Then looking for a RAM bank with no valid ROM header (so we don't overwrite
 \     a utility ROM that has been loaded into sideways RAM)
 \
-\ The bank number is stored in SWRB (&FF if no bank is found), and the result is
-\ printed on screen. The original ROM selection is restored on exit.
+\ The bank number is stored in SWRB (&FF if no bank is found), and a message is
+\ printed on screen only if no bank is found. The original ROM selection is
+\ restored on exit.
 \
 \ Other variables used:
 \
@@ -1585,77 +1586,34 @@ ENDIF
  STA &00F4
  STA VIA+&30
 
- LDX #0                 \ Print the start of the message
+ CPX #&FF              \ If we found a bank, there's nothing to report, so
+ BNE fsDone             \ jump to fsDone to return from the subroutine
+
+ LDX #0                 \ We didn't find a sideways RAM bank, so print a message
 
 .fsMsg1
 
  LDA fsText,X
- BEQ fsMsg2
+ BEQ fsWait
  JSR OSWRCH
  INX
  BNE fsMsg1
 
-.fsMsg2
-
- LDA SWRB               \ If no bank was found, jump to fsNone
- CMP #&FF
- BEQ fsNone
-
- CMP #10                \ Convert the bank number into a hex digit
- BCC fsDigit
- ADC #6
-
-.fsDigit
-
- ADC #'0'
- JSR OSWRCH             \ Print the digit
-
- LDX #fsText2-fsText    \ Print " (NFS copy)" or " (free)" depending on the
- LDA Q                  \ pass in which we found the bank
- BNE fsPrint2
- LDX #fsText3-fsText
-
-.fsPrint2
-
- LDA fsText,X           \ Print the message
- BEQ fsWait
- JSR OSWRCH
- INX
- BNE fsPrint2
-
-.fsNone
-
- LDX #fsText4-fsText    \ Print "none found"
- BNE fsPrint2
-
 .fsWait
 
  LDA #129               \ Call OSBYTE with A = 129, X = 250 and Y = 0 to wait
- LDX #250               \ for a key press or for 2.5 seconds, so the result can
- LDY #0                 \ be read
+ LDX #250               \ for a key press or for 2.5 seconds, so the message
+ LDY #0                 \ can be read
  JSR OSBYTE
+
+.fsDone
 
  PLP                    \ Restore the flags
  RTS                    \ Return from the subroutine
 
 .fsText
 
- EQUS "ELITE B+ SWR bank &"
- EQUB 0
-
-.fsText2
-
- EQUS " (NFS copy)", 10, 13
- EQUB 0
-
-.fsText3
-
- EQUS " (free)", 10, 13
- EQUB 0
-
-.fsText4
-
- EQUS "none found", 10, 13
+ EQUS "ELITE B+: no sideways RAM found", 10, 13
  EQUB 0
 
 IF _ECONET

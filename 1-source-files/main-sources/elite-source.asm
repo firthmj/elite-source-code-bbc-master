@@ -9331,6 +9331,12 @@ ENDIF
 
                         \ --- End of removed code ----------------------------->
 
+IF _ECONET
+
+.RRNEW
+
+ENDIF
+
  TAY                    \ Set Y = the character to be printed
 
 IF _SNG47
@@ -9655,7 +9661,13 @@ ENDIF
                         \ this has no effect, as the following call to RR4 does
                         \ the exact same thing
 
-IF _SNG47
+IF _ECONET
+
+ JMP RRNEW              \ Jump back to RRNEW to print the character, so the
+                        \ first character on the next page of a catalogue
+                        \ doesn't get lost
+
+ELIF _SNG47
 
  JMP RR4                \ And restore the registers and return from the
                         \ subroutine
