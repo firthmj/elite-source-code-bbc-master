@@ -90,6 +90,9 @@ variant-number=1
 folder=sng47
 suffix=-bbc-micro-b-plus-sng47
 boot=-boot BPElt
+ifeq ($(econet), yes)
+  boot=-boot ELTPE
+endif
 
 .PHONY:all
 all:

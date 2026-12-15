@@ -40950,6 +40950,8 @@ ENDIF
 
 .GTNME
 
+IF NOT(_ECONET)
+
  LDX #4                 \ First we want to copy the drive and directory part of
                         \ the commander file from NA%-5, so set a counter in X
                         \ for 5 bytes, as the string is of the form ":0.E."
@@ -40962,6 +40964,8 @@ ENDIF
  DEX                    \ Decrement the loop counter
 
  BPL GTL3               \ Loop back until the whole drive and directory string
+
+ENDIF
                         \ has been copied to INWK to INWK+4
 
  LDA #7                 \ The call to MT26 below uses the OSWORD block at RLINE
@@ -41928,7 +41932,19 @@ ENDIF
  JSR rfile              \ Call rfile to load the commander file to the TAP%
                         \ staging area
 
+IF _ECONET
+
+ LDA LSX2               \ In the Econet build we skip the copy to the TAP%
+                        \ staging area in rfile, to save space, so we read the
+                        \ loaded file from the file buffer at LSX2 instead:
+                        \ if the first byte of the loaded file has bit 7 set,
+
+ELSE
+
  LDA TAP%               \ If the first byte of the loaded file has bit 7 set,
+
+ENDIF
+
  BMI ELT2F              \ jump to ELT2F, as this is an invalid commander file
                         \
                         \ ELT2F contains a BRK instruction, which will force an
@@ -41942,7 +41958,17 @@ ENDIF
 
 .copyme
 
+IF _ECONET
+
+ LDA LSX2,Y             \ Copy the Y-th byte of the file buffer to the Y-th byte
+                        \ of NA%+8
+
+ELSE
+
  LDA TAP%,Y             \ Copy the Y-th byte of TAP% to the Y-th byte of NA%+8
+
+ENDIF
+
  STA NA%+8,Y
 
  DEY                    \ Decrement the loop counter
@@ -42478,6 +42504,8 @@ ENDIF
 
                         \ --- End of removed code ----------------------------->
 
+IF NOT(_ECONET)
+
                         \ We now copy the newly loaded commander data block to
                         \ the TAP% staging area, though this has no effect as we
                         \ then ignore the result (this code is left over from
@@ -42505,6 +42533,8 @@ ENDIF
 
  BPL rfileL1            \ Loop back until we have copied all the bytes in the
                         \ newly loaded commander data block
+
+ENDIF
 
  RTS                    \ Return from the subroutine
 

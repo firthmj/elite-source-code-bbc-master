@@ -699,7 +699,16 @@ ENDIF
 
  .MESS4
 
+IF _ECONET
+
+ EQUS "R.ELTPC"        \ This is short for "*RUN ELTPC"
+
+ELSE
+
  EQUS "R.BPCode"        \ This is short for "*RUN BPCode"
+
+ENDIF
+
  EQUB 13
 
                         \ --- End of added code ------------------------------->
@@ -1649,7 +1658,7 @@ IF _ECONET
  CMP #&FF               \ to put the scoreboard code, so return (the game can
  BEQ lsb2               \ cope as scorePort will stay at zero)
 
- LDX #LO(MESS5)         \ Set (Y X) to point to MESS5 ("L.BPScore 3000")
+ LDX #LO(MESS5)         \ Set (Y X) to point to MESS5 ("L.ELTPS 3000")
  LDY #HI(MESS5)
 
  JSR OSCLI              \ Call OSCLI to load the scoreboard code to &3000
@@ -1694,7 +1703,7 @@ IF _ECONET
 
 .MESS5
 
- EQUS "L.BPScore 3000"  \ This is short for "*LOAD BPScore 3000"
+ EQUS "L.ELTPS 3000"    \ This is short for "*LOAD ELTPS 3000"
  EQUB 13
 
 ENDIF
@@ -1710,7 +1719,16 @@ ENDIF
 
 .MESS1
 
+IF _ECONET
+
+ EQUS "L.ELTPD FFFF", STR$~(BDATA%)
+
+ELSE
+
  EQUS "L.BPData FFFF", STR$~(BDATA%)
+
+ENDIF
+
                         \ This is short for "*LOAD BPData FFFF1300" (or 1400)
  EQUB 13
 
