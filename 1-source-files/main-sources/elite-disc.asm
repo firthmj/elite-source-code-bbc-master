@@ -84,11 +84,6 @@ IF _ECONET
 ELSE
  PUTFILE "1-source-files/other-files/E.FIGHT.bin", "E.FIGHT", &000000, &000000
 ENDIF
-IF _ECONET
- PUTFILE "1-source-files/other-files/E.Mike26.bin", "C.Mike26", &000000, &000000
-ELSE
- PUTFILE "1-source-files/other-files/E.Mike26.bin", "E.Mike26", &000000, &000000
-ENDIF
 
                         \ --- End of replacement ------------------------------>
 
